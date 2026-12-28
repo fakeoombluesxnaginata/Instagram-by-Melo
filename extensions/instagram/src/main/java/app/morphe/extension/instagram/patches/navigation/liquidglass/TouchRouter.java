@@ -8,10 +8,12 @@ import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import android.view.Window;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.WeakHashMap;
 
 /**
  * Instagram's swipe navigation (feed / camera / DMs) intercepts horizontal drags at the
@@ -31,13 +33,16 @@ final class TouchRouter implements InvocationHandler {
 
     private final Window.Callback window;
     private final Dispatch original;
-    private final LiquidGlassLens lens;
+    /** Rebound if Instagram recreates the tab bar inside the same window. */
+    private LiquidGlassLens lens;
     private final int[] location = new int[2];
     private boolean tracking;
     private boolean dragging;
     private float downX;
     // Vertical travel of a gesture on the content, for minimizing the bar on scroll.
     private float lastRawX, lastRawY, scrollDx, scrollDy;
+
+    private static final WeakHashMap<Window, WeakReference<TouchRouter>> ROUTERS = new WeakHashMap<>();
 
     private TouchRouter(Window.Callback window, LiquidGlassLens lens) {
         this.window = window;
@@ -56,12 +61,24 @@ final class TouchRouter implements InvocationHandler {
     }
 
     static void install(Window window, LiquidGlassLens lens) {
+        WeakReference<TouchRouter> ref = ROUTERS.get(window);
+        TouchRouter installed = ref != null ? ref.get() : null;
+        if (installed != null) {
+            if (installed.lens != lens) {
+                installed.lens = lens;
+                installed.tracking = false;
+                installed.dragging = false;
+            }
+            return;
+        }
         Window.Callback original = window.getCallback();
-        if (original == null || Proxy.isProxyClass(original.getClass())) return;
+        if (original == null) return;
+        TouchRouter router = new TouchRouter(original, lens);
         window.setCallback((Window.Callback) Proxy.newProxyInstance(
                 Window.Callback.class.getClassLoader(),
                 new Class<?>[]{Window.Callback.class},
-                new TouchRouter(original, lens)));
+                router));
+        ROUTERS.put(window, new WeakReference<>(router));
     }
 
     @Override
@@ -69,6 +86,8 @@ final class TouchRouter implements InvocationHandler {
         if ("dispatchTouchEvent".equals(method.getName()) && args != null && args.length == 1) {
             return dispatchTouchEvent((MotionEvent) args[0]);
         }
+        if ("equals".equals(method.getName()) && args != null && args.length == 1) return proxy == args[0];
+        if ("hashCode".equals(method.getName()) && args == null) return System.identityHashCode(proxy);
         try {
             return method.invoke(window, args);
         } catch (InvocationTargetException e) {

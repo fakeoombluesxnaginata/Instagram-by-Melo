@@ -129,6 +129,10 @@ final class FrostedPillDrawable extends Drawable implements Drawable.Callback {
         this.backdropScale = scale > 0f ? scale : 1f;
     }
 
+    boolean hasBackdropBlur() {
+        return hasBackdropBlur;
+    }
+
     @Override
     public boolean isStateful() {
         return true;

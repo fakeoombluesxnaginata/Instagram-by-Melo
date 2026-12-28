@@ -460,7 +460,7 @@ final class LiquidGlassLens extends View {
     boolean deferTapOnOtherTab() {
         View target = pressedTab;
         if (!style().switchAfterGlide || dragging || target == null || target == lastSelected
-                || target.getParent() != bar) {
+                || target.getParent() != bar || !bar.isAttachedToWindow() || !target.isAttachedToWindow()) {
             return false;
         }
         release();
@@ -483,7 +483,7 @@ final class LiquidGlassLens extends View {
         if (pendingClick != target) return;
         pendingClick = null;
         removeCallbacks(openPendingLate);
-        if (target.getParent() != bar) return;
+        if (target.getParent() != bar || !bar.isAttachedToWindow() || !target.isAttachedToWindow()) return;
         // Keep waiting until Instagram selects it, or the selected tab (still the old one for a
         // few hundred ms) pulls the drop back before the switch brings it forward.
         if (target != lastSelected) returnAt = System.nanoTime() + RETURN_GRACE_NS;
@@ -1384,6 +1384,7 @@ final class LiquidGlassLens extends View {
         float originX = getLeft() + lens.left - pad;
         float originY = getTop() + getTranslationY() + lens.top - pad;
 
+        if (!HeaderBlurController.enterRecording(this)) return;
         scene.setPosition(0, 0, w, h);
         RecordingCanvas rc = scene.beginRecording(w, h);
         try {
@@ -1395,8 +1396,8 @@ final class LiquidGlassLens extends View {
             // missing. The cost is the bar's own backdrop being re-recorded under the drop.
             for (int i = 0; i <= barIndex; i++) {
                 View child = parent.getChildAt(i);
-                if (child.getVisibility() != VISIBLE || child.getAlpha() == 0f) continue;
-                if (child instanceof EdgeBlurView) continue;
+                if (child == this || child.getVisibility() != VISIBLE || child.getAlpha() == 0f) continue;
+                if (child instanceof EdgeBlurView || HeaderBlurController.isRecording(child)) continue;
                 int save = rc.save();
                 rc.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
                 child.draw(rc);
@@ -1414,6 +1415,7 @@ final class LiquidGlassLens extends View {
             }
         } finally {
             scene.endRecording();
+            HeaderBlurController.exitRecording(this);
         }
 
         // A RenderEffect only picks up changed uniforms when recreated, so do that only when an

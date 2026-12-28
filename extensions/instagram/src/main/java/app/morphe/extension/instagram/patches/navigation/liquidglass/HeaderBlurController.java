@@ -122,6 +122,8 @@ final class HeaderBlurController {
         android.graphics.RenderNode searchBackdrop;
         android.graphics.RenderEffect searchBlur;
         int searchBlurRadius = -1;
+        int lastSearchPageW = -1, lastSearchBandH = -1, lastSearchBase;
+        boolean searchBackdropFailed;
         float lastSearchOffX = Float.NaN, lastSearchOffY = Float.NaN;
         long searchCheckedAt;
         boolean drawingBackdrop;
@@ -364,10 +366,29 @@ final class HeaderBlurController {
         return relaidOut;
     }
 
-    /** Whether a page with a frosted header was invalidated, scrolled or moved since its last frame. */
+    /** Whether content below a frosted header was invalidated since its last frame. */
     boolean pagesDirty() {
         for (Header h : headers.values()) {
-            if (h != null && h.page.isDirty()) return true;
+            if (h != null && contentDirtyBelowBlur(h.page, h.wrapper, h.blur)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Checks dirtiness only on visible content siblings beneath the header blur layer.
+     * Checking {@code h.page.isDirty()} instead would include invalidations from our own
+     * search pill, header button circles, or Explore's animated search hint text, causing
+     * a self-feeding every-frame backdrop recording loop.
+     */
+    static boolean contentDirtyBelowBlur(ViewGroup page, View wrapper, View blur) {
+        if (page == null || blur == null) return false;
+        int index = page.indexOfChild(blur);
+        if (index <= 0) return false;
+        for (int i = 0; i < index; i++) {
+            View child = page.getChildAt(i);
+            if (child == wrapper || child == blur || child instanceof EdgeBlurView) continue;
+            if (child.getVisibility() != View.VISIBLE || child.getAlpha() == 0f) continue;
+            if (child.isDirty()) return true;
         }
         return false;
     }
@@ -504,16 +525,27 @@ final class HeaderBlurController {
         if (h.blur.getVisibility() != visibility) h.blur.setVisibility(visibility);
 
         boolean needBackdrop = pageVisible && (strength > 0f || reveal > 0.01f);
-        if (!needBackdrop) return;
+        if (!needBackdrop) {
+            clearSearchBackdrop(h);
+            return;
+        }
         h.blur.setDark(dark);
         h.blur.setSolid(tray);
-        if (tray != 0) return;
+        if (tray != 0) {
+            clearSearchBackdrop(h);
+            return;
+        }
         h.blur.setBackgroundColorBehind(colorBehind(h.page, dark));
         h.snapshotRegion.set(0, -inset, h.page.getWidth(), -inset + height);
-        if (!live && !h.snapshots.copying(h.snapshotRegion)) return;
-        h.snapshots.update(h.snapshotRegion);
-        if (blurShown) h.blur.invalidate();
-        updateSearchBackdrop(h);
+        boolean copyingVideo = h.snapshots.copying(h.snapshotRegion);
+        boolean contentDirty = contentDirtyBelowBlur(h.page, h.wrapper, h.blur);
+        if (blurShown && (live || copyingVideo)) {
+            h.snapshots.update(h.snapshotRegion);
+            h.blur.invalidate();
+        } else if (!blurShown && (contentDirty || copyingVideo) && h.searchPill != null) {
+            h.snapshots.update(h.snapshotRegion);
+        }
+        updateSearchBackdrop(h, contentDirty || copyingVideo);
     }
 
     /** Styles Explore's search bar as a frosted glass capsule matching the header icon circles. */
@@ -576,13 +608,34 @@ final class HeaderBlurController {
     }
 
     private static void clearSearchBackdrop(Header h) {
-        if (h.searchPill != null) h.searchPill.setBackdropNode(null, false, 0f, 0f);
+        if (h.searchPill == null || !h.searchPill.hasBackdropBlur()) return;
+        h.searchPill.setBackdropNode(null, false, 0f, 0f);
+        h.lastSearchOffX = Float.NaN;
+        h.lastSearchOffY = Float.NaN;
+        View pill = h.searchPillView != null ? h.searchPillView.get() : null;
+        if (pill != null) pill.invalidate();
     }
 
-    private void updateSearchBackdrop(Header h) {
+    static boolean shouldRecordSearchBackdrop(
+            boolean hasDisplayList,
+            int nodeWidth,
+            int nodeHeight,
+            int targetWidth,
+            int targetHeight,
+            int lastBase,
+            int currentBase,
+            boolean contentDirty) {
+        return !hasDisplayList
+                || nodeWidth != targetWidth
+                || nodeHeight != targetHeight
+                || lastBase != currentBase
+                || contentDirty;
+    }
+
+    private void updateSearchBackdrop(Header h, boolean contentDirty) {
         View pill = h.searchPillView != null ? h.searchPillView.get() : null;
         if (pill == null || h.searchPill == null) return;
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || LiquidGlassNavBar.solid() || h.reveal <= 0.01f
+        if (h.searchBackdropFailed || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || LiquidGlassNavBar.solid() || h.reveal <= 0.01f
                 || !h.page.isAttachedToWindow() || !h.page.isShown() || !onScreen(h.page)
                 || !h.wrapper.isShown() || !pill.isAttachedToWindow() || !pill.isShown()
                 || pill.getWidth() <= 0 || pill.getHeight() <= 0) {
@@ -614,8 +667,20 @@ final class HeaderBlurController {
                         blurPx, blurPx, android.graphics.Shader.TileMode.CLAMP);
                 h.searchBackdrop.setRenderEffect(h.searchBlur);
             }
-            if (live || h.searchBackdrop.getWidth() != nw || h.searchBackdrop.getHeight() != nh
-                    || !h.searchBackdrop.hasDisplayList()) {
+            // Only re-record when the backdrop is missing, resized, re-themed, or content below
+            // h.blur actually changed. Never key off parent/page dirtiness (which pill.invalidate()
+            // sets itself and causes an infinite every-frame recording loop on Explore).
+            if (shouldRecordSearchBackdrop(
+                    h.searchBackdrop.hasDisplayList(),
+                    h.searchBackdrop.getWidth(),
+                    h.searchBackdrop.getHeight(),
+                    nw,
+                    nh,
+                    h.lastSearchBase,
+                    h.base,
+                    contentDirty)
+                    || h.lastSearchPageW != pageW
+                    || h.lastSearchBandH != bandH) {
                 if (!enterRecording(pill)) {
                     clearSearchBackdrop(h);
                     return;
@@ -630,6 +695,9 @@ final class HeaderBlurController {
                     } finally {
                         h.searchBackdrop.endRecording();
                     }
+                    h.lastSearchPageW = pageW;
+                    h.lastSearchBandH = bandH;
+                    h.lastSearchBase = h.base;
                     recorded = true;
                 } finally {
                     exitRecording(pill);
@@ -639,6 +707,10 @@ final class HeaderBlurController {
             h.searchBackdrop = null;
             h.searchBlur = null;
             h.searchBlurRadius = -1;
+            h.lastSearchPageW = -1;
+            h.lastSearchBandH = -1;
+            h.lastSearchBase = 0;
+            h.searchBackdropFailed = true;
             clearSearchBackdrop(h);
             return;
         }
@@ -653,8 +725,9 @@ final class HeaderBlurController {
         boolean moved = px != h.lastSearchOffX || py != h.lastSearchOffY;
         h.lastSearchOffX = px;
         h.lastSearchOffY = py;
+        boolean wasActive = h.searchPill.hasBackdropBlur();
         h.searchPill.setBackdropNode(h.searchBackdrop, true, px, py, scale);
-        if (recorded || moved) pill.invalidate();
+        if (recorded || moved || !wasActive) pill.invalidate();
     }
 
     /** See {@link #onPreDraw(boolean, boolean)}. */
