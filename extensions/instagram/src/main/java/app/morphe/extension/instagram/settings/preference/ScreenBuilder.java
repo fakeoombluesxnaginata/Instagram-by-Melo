@@ -1548,6 +1548,25 @@ public class ScreenBuilder {
 
         addPreference(
                 helper.switchPreference(
+                        str("piko_compatible_video_format"),
+                        str("piko_compatible_video_format_desc"),
+                        Settings.COMPATIBLE_VIDEO_FORMAT
+                )
+        );
+
+        addPreference(
+                helper.availableWhen(
+                        helper.switchPreference(
+                                str("piko_convert_video_to_h264"),
+                                str("piko_convert_video_to_h264_desc"),
+                                Settings.CONVERT_VIDEO_TO_H264
+                        ),
+                        () -> SharedPref.getBooleanPref(Settings.COMPATIBLE_VIDEO_FORMAT)
+                )
+        );
+
+        addPreference(
+                helper.switchPreference(
                         str("piko_embed_download_metadata"),
                         str("piko_embed_download_metadata_desc"),
                         Settings.EMBED_DOWNLOAD_METADATA

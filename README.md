@@ -30,7 +30,7 @@ Instagram patches for [Morphe](https://morphe.software), built on [Piko](https:/
 
 Prebuilt `.mpp` bundles are also available on [GitHub Releases](https://github.com/kuntal-devrat/Melo/releases).
 
-## Included Patches (87)
+## Included Patches (88)
 
 > [!WARNING]
 > **Account safety:** Most patches only run on your device. **`Custom color for Notes text & bubble`** and **`Allow long Instants`** (videos over 6.5s) send non-standard data to Instagram's servers, which carries a higher risk of account restrictions. Both ask for confirmation in settings first. Test them on a secondary account if you're unsure.
@@ -67,7 +67,7 @@ Prebuilt `.mpp` bundles are also available on [GitHub Releases](https://github.c
 | `Disable typing status` | Hides the typing indicator in DMs | On | Piko |
 | `Disable video autoplay` | Disables automatic video playback | On | Piko |
 | `Don't reply on comment tap` | Prevents tapping a comment row from opening the reply composer (Reply button unchanged; toggle off by default in Posts) | On | [HushGram](https://github.com/SysAdminDoc/HushGram) |
-| `Download media` | Downloads posts, reels, stories, and highlights | On | Piko |
+| `Download media` | Downloads posts, reels, stories, and highlights (with optional compatible H.264/MP4 selection and hardware VP9/AV1 → H.264 conversion for WhatsApp & CapCut; toggles off by default in Downloads) | On | Piko + [HushGram](https://github.com/SysAdminDoc/HushGram) + Meloneko |
 | `Download voice message` | Enables downloading DM voice messages | On | Piko |
 | `External downloader` | Forwards post links to an external downloader app | On | Piko |
 | `Filter stories` | Filters stories in the tray by category | On | Piko |
@@ -117,6 +117,7 @@ Prebuilt `.mpp` bundles are also available on [GitHub Releases](https://github.c
 | `Swipe through a chat's photos and posts` | Lets you swipe between a chat's photos and shared posts without backing out to the thread | On | [HushGram](https://github.com/SysAdminDoc/HushGram) + Meloneko |
 | `Swipe through a chat's reels` | Lets you swipe continuously through reels shared inside a DM thread (toggle off by default in Direct Messages) | On | [HushGram](https://github.com/SysAdminDoc/HushGram) + Meloneko |
 | `Theme` | Material You dynamic seed color picker (light/dark seeds + white light-mode background) and AMOLED theming | On | Piko + Meloneko |
+| `Thicker story progress bar` | Makes the Story viewer progress bar thicker (toggle off by default in Story) | On | [@vippium](https://github.com/vippium) ([Melo#46](https://github.com/kuntal-devrat/Melo/pull/46)) |
 | `Unlock developer options` | Unlocks Instagram Developer Options via long-press on the home icon | On | Piko |
 | `Upload at full quality` | Raises video and photo upload quality caps for Stories, Instants, and optionally posts, reels, and DMs, plus gallery transcode presets for Instants (toggles off by default in Story and Instants) | On | [HushGram](https://github.com/SysAdminDoc/HushGram) |
 | `Upload instants from gallery` | Picks photos or videos from gallery in the Instants camera with pinch/pan framing, H.264 transcoding, Cancel/Confirm controls, and optional long videos (toggles off by default in Instants) | On | [@vippium](https://github.com/vippium) ([Melo#9](https://github.com/kuntal-devrat/Melo/pull/9)) + Meloneko |

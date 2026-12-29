@@ -26,7 +26,14 @@ public final class InstagramDownloadBatch {
     private static volatile String cachedUserAgent;
 
     static void enqueue(Context context, List<DownloadRequest> requests) {
-        MediaDownloader.shared(context).enqueueBatch(requests, request -> {
+        java.util.ArrayList<DownloadRequest> remaining = new java.util.ArrayList<>(requests.size());
+        for (DownloadRequest request : requests) {
+            if (!CompatibleVideoDownload.tryHandle(context, request)) {
+                remaining.add(request);
+            }
+        }
+        if (remaining.isEmpty()) return;
+        MediaDownloader.shared(context).enqueueBatch(remaining, request -> {
             request.localSource = url -> openLocal(request, url);
             request.userAgent = InstagramDownloadBatch::userAgent;
             if (request.prepareQualitySources != null) {
