@@ -6,6 +6,7 @@
 
 package app.morphe.extension.instagram.patches.navigation;
 
+import app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Intent;
@@ -308,6 +309,9 @@ public final class NavigationBarPatch {
         return notificationsVisibility;
     }
 
+    private static volatile String lastTabsSignature = "";
+    private static volatile int lastSyncedBottomMargin = Integer.MIN_VALUE;
+
     public static List<Object> transformNavigationTabs(
             List<Object> currentTabs,
             List<Object> allCandidates
@@ -359,6 +363,14 @@ public final class NavigationBarPatch {
             updateNotifications(output);
             List<Object> result = new ArrayList<>(output.size());
             for (Candidate candidate : output) result.add(candidate.value);
+            if (MelonekoDiagnostics.enabled()) {
+                String sig = output.size() + ":" + config.order() + ":" + config.visible();
+                if (!sig.equals(lastTabsSignature)) {
+                    lastTabsSignature = sig;
+                    MelonekoDiagnostics.log("NAV", "transformNavigationTabs " + sig
+                            + " in=" + current.size() + " out=" + output.size());
+                }
+            }
             return result;
         } catch (Throwable ignored) {
             notificationsVisibility = NotificationsVisibility.UNKNOWN;
@@ -415,7 +427,12 @@ public final class NavigationBarPatch {
         if (shadow == null) return;
         ViewGroup.LayoutParams current = shadow.getLayoutParams();
         if (current instanceof ViewGroup.MarginLayoutParams) {
-            next.bottomMargin = ((ViewGroup.MarginLayoutParams) current).bottomMargin;
+            int margin = ((ViewGroup.MarginLayoutParams) current).bottomMargin;
+            next.bottomMargin = margin;
+            if (MelonekoDiagnostics.enabled() && margin != lastSyncedBottomMargin) {
+                lastSyncedBottomMargin = margin;
+                MelonekoDiagnostics.log("NAV", "syncTabBarMargin bottomMargin=" + margin);
+            }
         }
     }
 

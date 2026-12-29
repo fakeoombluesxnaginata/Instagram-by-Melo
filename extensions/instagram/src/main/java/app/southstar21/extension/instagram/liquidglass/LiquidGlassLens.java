@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
+import app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.liquidglass.GlassShaders;
 import app.southstar21.extension.shared.liquidglass.GlassTouchRouter;
@@ -364,6 +365,11 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
     /** Finger down on the pill: pop the lens towards it. */
     @Override
     public void beginPress(float localX) {
+        if (MelonekoDiagnostics.enabled()) {
+            MelonekoDiagnostics.log("LENS", "beginPress x=" + Math.round(localX)
+                    + " tab=" + MelonekoDiagnostics.brief(tabAt(localX))
+                    + " pending=" + MelonekoDiagnostics.brief(pendingClick));
+        }
         // Pressed again before the drop got there: open the tab now, then handle this press.
         if (pendingClick != null) openPending(pendingClick);
         tracking = true;
@@ -499,6 +505,9 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
                 || target.getParent() != bar) {
             return false;
         }
+        if (MelonekoDiagnostics.enabled()) {
+            MelonekoDiagnostics.log("LENS", "deferTapOnOtherTab target=" + MelonekoDiagnostics.brief(target));
+        }
         release();
         glideThenOpen(target);
         return true;
@@ -506,6 +515,9 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
 
     /** Sends the drop to {@code target}, which opens once it has nearly arrived (see {@link #step}). */
     private void glideThenOpen(View target) {
+        if (MelonekoDiagnostics.enabled()) {
+            MelonekoDiagnostics.log("LENS", "glideThenOpen target=" + MelonekoDiagnostics.brief(target));
+        }
         x.target = centerOf(target);
         pendingClick = target;
         returnAt = 0;
@@ -520,6 +532,9 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
         pendingClick = null;
         removeCallbacks(openPendingLate);
         if (target.getParent() != bar) return;
+        if (MelonekoDiagnostics.enabled()) {
+            MelonekoDiagnostics.log("LENS", "openPending target=" + MelonekoDiagnostics.brief(target));
+        }
         // Keep waiting until Instagram selects it, or the selected tab (still the old one for a
         // few hundred ms) pulls the drop back before the switch brings it forward.
         if (target != lastSelected) returnAt = System.nanoTime() + RETURN_GRACE_NS;
@@ -529,7 +544,12 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
 
     /** Opens a waiting tab even if the drop stopped animating (the bar got hidden, say). */
     private final Runnable openPendingLate = () -> {
-        if (pendingClick != null) openPending(pendingClick);
+        if (pendingClick != null) {
+            if (MelonekoDiagnostics.enabled()) {
+                MelonekoDiagnostics.log("LENS", "openPendingLate target=" + MelonekoDiagnostics.brief(pendingClick));
+            }
+            openPending(pendingClick);
+        }
     };
 
     /** The tab Instagram has selected, as of the last {@link #sync}. */
@@ -1110,6 +1130,11 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
                     press.kick(2.5f);
                 }
             }
+            if (MelonekoDiagnostics.enabled()) {
+                MelonekoDiagnostics.log("LENS", "sync selChange from=" + MelonekoDiagnostics.brief(lastSelected)
+                        + " to=" + MelonekoDiagnostics.brief(selected) + " " + debugState());
+                MelonekoDiagnostics.dumpTabBar("lens.selChange", bar);
+            }
             lastSelected = selected;
             startAnimating();
         } else if (selected != null && !tracking && returnAt == 0 && pendingClick == null) {
@@ -1287,6 +1312,27 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
 
     // region Animation
 
+    private long lastDrawAtMs;
+    private long lastDrawSkipLogAt;
+    private long lastDrawLogAt;
+
+    boolean isLensAnimating() {
+        return isAnimating();
+    }
+
+    long lastDrawAgoMs() {
+        return lastDrawAtMs == 0L ? 0L : Math.max(0L, SystemClock.uptimeMillis() - lastDrawAtMs);
+    }
+
+    String debugState() {
+        return "anim=" + isAnimating()
+                + " track=" + tracking
+                + " drag=" + dragging
+                + " southstar21=" + southstar21
+                + " x=" + Math.round(x.value) + "->" + Math.round(x.target)
+                + " pending=" + (pendingClick != null);
+    }
+
     private boolean isAnimating() {
         return returnAt != 0 || !x.isAtRest() || !press.isAtRest() || !width.isAtRest()
                 || !minimize.isAtRest() || !hide.isAtRest() || !hold.isAtRest()
@@ -1382,15 +1428,35 @@ final class LiquidGlassLens extends View implements GlassTouchRouter.Lens {
     protected void onDraw(Canvas canvas) {
         // The drop isn't drawn with no tab selected. Hide still has to finish its spring.
         if (bar.getVisibility() != VISIBLE || lastSelected == null && !tracking) {
+            if (MelonekoDiagnostics.enabled()) {
+                long now = SystemClock.uptimeMillis();
+                if (now - lastDrawSkipLogAt >= 500L) {
+                    lastDrawSkipLogAt = now;
+                    MelonekoDiagnostics.log("LENS", "onDraw skip vis=" + bar.getVisibility()
+                            + " lastSel=" + (lastSelected != null) + " track=" + tracking);
+                }
+            }
             clearRestingCapsule();
             stepHideWhileUndrawn();
             return;
         }
         updatePill();
         if (pill.isEmpty()) {
+            if (MelonekoDiagnostics.enabled()) {
+                long now = SystemClock.uptimeMillis();
+                if (now - lastDrawSkipLogAt >= 500L) {
+                    lastDrawSkipLogAt = now;
+                    MelonekoDiagnostics.log("LENS", "onDraw skip emptyPill");
+                }
+            }
             clearRestingCapsule();
             stepHideWhileUndrawn();
             return;
+        }
+        lastDrawAtMs = SystemClock.uptimeMillis();
+        if (MelonekoDiagnostics.enabled() && lastDrawAtMs - lastDrawLogAt >= 1000L && isAnimating()) {
+            lastDrawLogAt = lastDrawAtMs;
+            MelonekoDiagnostics.log("LENS", "onDraw " + debugState());
         }
         step();
         if (southstar21) {

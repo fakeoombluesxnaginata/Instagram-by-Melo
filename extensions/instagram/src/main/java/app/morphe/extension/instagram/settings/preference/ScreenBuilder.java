@@ -1729,6 +1729,33 @@ public class ScreenBuilder {
                 )
         );
 
+        addPreference(helper.availableWhen(
+                helper.switchPreference(
+                        str("piko_debug_redact"),
+                        str("piko_debug_redact_desc"),
+                        Settings.PIKO_DEBUG_REDACT
+                ),
+                () -> SharedPref.getBooleanPref(Settings.PIKO_DEBUG)
+        ));
+
+        addPreference(helper.availableWhen(
+                helper.buttonPreference(
+                        str("piko_export_diagnostics"),
+                        str("piko_export_diagnostics_desc"),
+                        "piko_export_diagnostics"
+                ),
+                () -> SharedPref.getBooleanPref(Settings.PIKO_DEBUG)
+        ));
+
+        addPreference(helper.availableWhen(
+                helper.buttonPreference(
+                        str("piko_hook_health"),
+                        str("piko_hook_health_desc"),
+                        "piko_hook_health"
+                ),
+                () -> SharedPref.getBooleanPref(Settings.PIKO_DEBUG)
+        ));
+
         PreferenceCategory category = addCategory(str("piko_patch_info_title"));
         category.setKey(Constants.PIKO_PATCH_INFO_PREFERENCE_CATEGORY);
         String enabledStr = str("piko_patch_enabled");

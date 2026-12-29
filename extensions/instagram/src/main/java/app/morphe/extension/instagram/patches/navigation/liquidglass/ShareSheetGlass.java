@@ -16,6 +16,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.SystemClock;
+import app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -168,6 +169,8 @@ final class ShareSheetGlass {
             try {
                 frame();
             } catch (Throwable t) {
+                MelonekoDiagnostics.error("SHEET", "Sheet glass failed", t);
+                MelonekoDiagnostics.recordHook("ShareSheetGlass", false, t.getClass().getSimpleName());
                 decor.getViewTreeObserver().removeOnPreDrawListener(this);
                 Log.e(LiquidGlassNavBar.TAG, "Sheet glass failed", t);
                 Session s = session;
@@ -260,6 +263,10 @@ final class ShareSheetGlass {
                         || isCommentsSheet(content, ids)
                 );
                 if (!session.isFor(panel, content) || !modeValid || upgradeGeneric) {
+                    if (MelonekoDiagnostics.enabled()) {
+                        MelonekoDiagnostics.log("SHEET", "session end comments=" + session.comments
+                                + " generic=" + session.generic + " upgrade=" + upgradeGeneric);
+                    }
                     Session s = session;
                     session = null;
                     s.end();
@@ -307,6 +314,11 @@ final class ShareSheetGlass {
                 checks = MAX_CHECKS;
                 boolean styleGlass = !isComments || comments;
                 session = new Session(activity, ids, h, panel, content, decor, null, isComments, isGeneric, styleGlass);
+                if (MelonekoDiagnostics.enabled()) {
+                    MelonekoDiagnostics.log("SHEET", "session start comments=" + isComments
+                            + " generic=" + isGeneric + " styleGlass=" + styleGlass
+                            + " content=" + MelonekoDiagnostics.brief(content));
+                }
             }
             session.frame();
         }
@@ -336,6 +348,7 @@ final class ShareSheetGlass {
             try {
                 frame();
             } catch (Throwable t) {
+                MelonekoDiagnostics.error("SHEET", "Dialog sheet glass failed", t);
                 if (dialogDecor.getViewTreeObserver().isAlive()) {
                     dialogDecor.getViewTreeObserver().removeOnPreDrawListener(this);
                 }
@@ -371,6 +384,9 @@ final class ShareSheetGlass {
                 if (target == null) return;
                 if (ids == null) ids = new Ids(hostActivity);
                 session = new Session(hostActivity, ids, null, null, target, dialogDecor, hostDecor, false, true, true);
+                if (MelonekoDiagnostics.enabled()) {
+                    MelonekoDiagnostics.log("SHEET", "dialog session start target=" + MelonekoDiagnostics.brief(target));
+                }
             } else if (!session.isFor(null, session.contentView())) {
                 endSession();
                 return;
@@ -382,6 +398,9 @@ final class ShareSheetGlass {
             Session s = session;
             session = null;
             if (s != null) {
+                if (MelonekoDiagnostics.enabled()) {
+                    MelonekoDiagnostics.log("SHEET", "dialog session end");
+                }
                 try {
                     s.end();
                 } catch (Throwable ignored) {

@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
+import app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.ColorMath;
@@ -94,8 +95,13 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
     private boolean failed;
     /** This pre-draw changed a size or margin, so the frame about to be drawn is stale. */
     private boolean relaidOut;
+    private String lastRelaidReason = "";
     private int skippedFrames;
     private int relaidStreak;
+    private long lastStallLogAt;
+    private long lastSlowPreDrawAt;
+    private long lastStreakLogAt;
+    private long lastPausedLogAt;
     private boolean barWasShown = true;
     private static final int MAX_SKIPPED_FRAMES = 2;
     private static final int MAX_RELAID_STREAK = 6;
@@ -215,6 +221,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         android.view.Window window = BackdropSampler.windowOf(bar.getContext());
         if (window != null && !preview) TouchRouter.install(window, lens);
 
+        if (!preview) {
+            MelonekoDiagnostics.recordHook("LiquidGlassController", true,
+                    "header=" + (headerBlur != null) + " reels=" + (reelsBlur != null) + " touch=" + (window != null));
+        }
         if (!preview) REAL.add(this);
         bar.getViewTreeObserver().addOnPreDrawListener(this);
         if (!preview) bar.getViewTreeObserver().addOnGlobalLayoutListener(gapKeeper);
@@ -410,10 +420,18 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             if (pausedByCover()) {
                 setPaused(true);
                 drewWhilePaused = true;
+                if (MelonekoDiagnostics.enabled()) {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    if (now - lastPausedLogAt >= 500L) {
+                        lastPausedLogAt = now;
+                        MelonekoDiagnostics.log("BAR", "onPreDraw pausedByCover=true");
+                    }
+                }
                 return true;
             }
             setPaused(false);
         }
+        long preDrawStart = MelonekoDiagnostics.enabled() ? android.os.SystemClock.uptimeMillis() : 0L;
         // Instagram's bar redraws its glass only on the frames where what's behind it changed (a
         // view below the bar invalidated, scrolled or moved). Invalidating it from here asks for
         // another frame, so doing it on frames where nothing changed would keep the window
@@ -432,6 +450,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             }
         }
         relaidOut = false;
+        lastRelaidReason = "";
         try {
             enforce(live);
             // A solid bar shows nothing of what's behind it: no copies, redraws or sampling for it.
@@ -458,6 +477,11 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
             View tab = lens.selectedTabView();
             if (tab != lastTab) {
                 boolean switched = lastTab != null && tab != null;
+                if (MelonekoDiagnostics.enabled()) {
+                    MelonekoDiagnostics.log("BAR", "tabSwitch switched=" + switched
+                            + " from=" + MelonekoDiagnostics.brief(lastTab)
+                            + " to=" + MelonekoDiagnostics.brief(tab));
+                }
                 lastTab = tab;
                 // Also on the first page: Instagram can start on the DM inbox.
                 if (instants != null && tab != null) instants.lookSoon();
@@ -475,8 +499,13 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     boolean shown = barShownForLayout();
                     if (shown && !barWasShown) headerBlur.rescanSoon();
                     barWasShown = shown;
-                    if (headerBlur.onPreDraw(themeDark(), forced)) relaidOut = true;
+                    if (headerBlur.onPreDraw(themeDark(), forced)) {
+                        relaidOut = true;
+                        lastRelaidReason = "headerBlur:" + headerBlur.lastRelaidReason();
+                    }
                 } catch (Throwable t) {
+                    MelonekoDiagnostics.error("HEADER", "headerBlur.onPreDraw failed", t);
+                    MelonekoDiagnostics.recordHook("HeaderBlurController", false, t.getClass().getSimpleName());
                     // Keep the bar working if the header can't be handled.
                     try {
                         headerBlur.release();
@@ -513,7 +542,10 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     int barTop = location[1] + bar.getTop();
                     int stripTop = solid ? barTop
                             : barTop + Math.round(glass.getPill().top) - dp(REELS_STRIP_ABOVE_PILL_DP);
-                    if (reelsBlur.onPreDraw(on, opened, solid, slidOff ? -1 : stripTop)) relaidOut = true;
+                    if (reelsBlur.onPreDraw(on, opened, solid, slidOff ? -1 : stripTop)) {
+                        relaidOut = true;
+                        lastRelaidReason = "reelsBlur";
+                    }
                     // The reel may have just gone under (or come out from) the comment bar: the
                     // gap above the navigation bar goes in the same frame, not one later, so the
                     // reel settles in one step.
@@ -522,6 +554,8 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                     float alpha = 1f - reelsBlur.smallReel();
                     if (bar.getAlpha() != alpha) bar.setAlpha(alpha);
                 } catch (Throwable t) {
+                    MelonekoDiagnostics.error("REELS", "reelsBlur.onPreDraw failed", t);
+                    MelonekoDiagnostics.recordHook("ReelsBlur", false, t.getClass().getSimpleName());
                     // Everything it changed on the reels goes back with it.
                     reelsBlur.release();
                     reelsBlur = null;
@@ -533,6 +567,7 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 try {
                     sheetFill.onPreDraw(contentBehindBar());
                 } catch (Throwable t) {
+                    MelonekoDiagnostics.error("BAR", "sheetFill.onPreDraw failed", t);
                     sheetFill = null;
                     Health.report(SHEET_FILL, t);
                 }
@@ -548,8 +583,25 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
                 if (relaidOut) relaidStreak++;
                 else relaidStreak = 0;
                 if (relaidOut && relaidStreak <= MAX_RELAID_STREAK) forceFrames(WAKE_FRAMES);
+                if (MelonekoDiagnostics.enabled()) {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    if (relaidStreak > MAX_RELAID_STREAK && now - lastStreakLogAt >= 500L) {
+                        lastStreakLogAt = now;
+                        MelonekoDiagnostics.log("BAR", "relaidStreak=" + relaidStreak
+                                + " reason=" + lastRelaidReason
+                                + " forced=" + forced + " live=" + live);
+                    }
+                    if (lens.isLensAnimating() && lens.lastDrawAgoMs() > 350L && now - lastStallLogAt >= 500L) {
+                        lastStallLogAt = now;
+                        MelonekoDiagnostics.log("BAR", "LENS_STALL ago=" + lens.lastDrawAgoMs()
+                                + "ms streak=" + relaidStreak + " reason=" + lastRelaidReason
+                                + " lens=" + lens.debugState());
+                    }
+                }
             }
         } catch (Throwable t) {
+            MelonekoDiagnostics.error("BAR", "onPreDraw fatal", t);
+            MelonekoDiagnostics.recordHook("LiquidGlassController", false, t.getClass().getSimpleName());
             failed = true;
             bar.getViewTreeObserver().removeOnPreDrawListener(this);
             Health.report(BAR, t);
@@ -564,8 +616,23 @@ final class LiquidGlassController implements ViewTreeObserver.OnPreDrawListener 
         // new layout is in. The cap keeps a fight with Instagram from stalling drawing.
         // A preview has no video to blank: it draws every frame, which keeps a slider being
         // dragged in step with the finger.
+        if (MelonekoDiagnostics.enabled() && preDrawStart > 0L) {
+            long dur = android.os.SystemClock.uptimeMillis() - preDrawStart;
+            if (dur >= 16L) {
+                long now = android.os.SystemClock.uptimeMillis();
+                if (now - lastSlowPreDrawAt >= 500L) {
+                    lastSlowPreDrawAt = now;
+                    MelonekoDiagnostics.log("PERF", "BAR onPreDraw slow=" + dur
+                            + "ms relaid=" + relaidOut + " reason=" + lastRelaidReason);
+                }
+            }
+        }
         if (relaidOut && !preview && relaidStreak <= MAX_RELAID_STREAK && skippedFrames < MAX_SKIPPED_FRAMES) {
             skippedFrames++;
+            if (MelonekoDiagnostics.enabled()) {
+                MelonekoDiagnostics.log("BAR", "onPreDraw skipFrame=" + skippedFrames
+                        + " streak=" + relaidStreak + " reason=" + lastRelaidReason);
+            }
             return false;
         }
         skippedFrames = 0;

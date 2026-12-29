@@ -127,6 +127,10 @@ public class ButtonPref extends Preference {
 
                     } else if (key.equals("piko_rec_flags_refresh_file")) {
                         RecommendedFlags.downloadRecommendedFlagsFile();
+                    } else if (key.equals("piko_export_diagnostics")) {
+                        app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics.export(context);
+                    } else if (key.equals("piko_hook_health")) {
+                        app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics.showHookHealthDialog(context);
                     }
                 } catch (Exception e) {
                     Utils.showToastShort(e.getMessage());
@@ -191,7 +195,9 @@ public class ButtonPref extends Preference {
                 || key.equals("view_hidden_chats")
                 || key.equals("view_deleted_messages")
                 || key.equals("piko_glass_open_garage")
-                || key.equals("piko_glass_open_studio")));
+                || key.equals("piko_glass_open_studio")
+                || key.equals("piko_export_diagnostics")
+                || key.equals("piko_hook_health")));
     }
 
     private static boolean hasPressedHighlight(String key) {

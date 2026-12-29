@@ -22,6 +22,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics;
 import app.southstar21.extension.shared.liquidglass.BackdropSampler;
 import app.southstar21.extension.shared.liquidglass.SurfaceSnapshots;
 import app.southstar21.extension.shared.settings.Dims;
@@ -119,6 +120,16 @@ final class HeaderBlurController {
     private long scanEveryFrameUntil;
     /** This frame changed a size, margin or padding (a stale frame would show the old layout). */
     private boolean relaidOut;
+    private String lastRelaidReason = "";
+
+    String lastRelaidReason() {
+        return lastRelaidReason;
+    }
+
+    private void markRelaid(String reason) {
+        relaidOut = true;
+        lastRelaidReason = reason;
+    }
 
     private static final class Header {
         /** Instagram's header view, and the view it slides away while scrolling. */
@@ -241,6 +252,7 @@ final class HeaderBlurController {
         private int revertStreak;
         private boolean backedOff;
         private int backedOffInset = Integer.MIN_VALUE;
+        boolean lastRolledBack;
         private WeakReference<View.OnLayoutChangeListener> pendingKeep;
 
         TopShift(View container, View list) {
@@ -304,11 +316,14 @@ final class HeaderBlurController {
                     revertStreak = 0;
                     backedOff = true;
                     backedOffInset = inset;
+                    lastRolledBack = rolledBack;
+                    MelonekoDiagnostics.log("HEADER", "TopShift BACKOFF inset=" + inset + " rolledBack=" + rolledBack);
                     return rolledBack;
                 }
             } else {
                 revertStreak = 0;
             }
+            lastRolledBack = false;
             appliedMargin = margin;
             appliedPadding = padding;
             lastInset = inset;
@@ -474,6 +489,7 @@ final class HeaderBlurController {
     boolean onPreDraw(boolean dark, boolean live) {
         this.live = live;
         relaidOut = false;
+        lastRelaidReason = "";
         long now = SystemClock.uptimeMillis();
         if (now - lastScan > SCAN_INTERVAL_MS || now < scanEveryFrameUntil) {
             lastScan = now;
@@ -557,7 +573,7 @@ final class HeaderBlurController {
         EdgeBlurView blur = new EdgeBlurView(header.getContext(), density, true);
         page.addView(blur, page.indexOfChild(wrapper), new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 1, Gravity.TOP));
-        relaidOut = true;
+        markRelaid("install");
         headers.put(header, new Header(header, wrapper, page, blur, dividerId, density, snapshots));
     }
 
@@ -607,7 +623,9 @@ final class HeaderBlurController {
         else h.lastInset = inset;
         View scroller = scroller(h);
         enforceTitle(h, scroller, tray != 0);
-        if (h.shift != null && h.shift.apply(inset)) relaidOut = true;
+        if (h.shift != null && h.shift.apply(inset)) {
+            markRelaid(h.shift.lastRolledBack ? "shiftRollback" : "shiftInset");
+        }
         if (scroller != null && inset > 0) {
             // The list's padding now covers the status bar: let content show there.
             if (scroller instanceof ViewGroup && ((ViewGroup) scroller).getClipToPadding()) {
@@ -631,7 +649,7 @@ final class HeaderBlurController {
             lp.topMargin = -inset;
             lp.gravity = Gravity.TOP;
             h.blur.setLayoutParams(lp);
-            relaidOut = true;
+            markRelaid("blurLp");
         }
 
         h.blur.setExtent(-1);
@@ -951,7 +969,7 @@ final class HeaderBlurController {
             h.scrollerSearchedAt = now;
         }
         if (next == prev) return next;
-        if (h.shift != null && h.shift.apply(0)) relaidOut = true;
+        if (h.shift != null && h.shift.apply(0)) markRelaid("shiftZeroPrev");
         h.scroller = next != null ? new WeakReference<>(next) : null;
         h.shift = null;
         if (next != null) {
@@ -959,7 +977,7 @@ final class HeaderBlurController {
             View container = childOfPage(next, h.page);
             TopShift shift = shifts.get(next);
             if (shift == null || shift.container.get() != container) {
-                if (shift != null && shift.apply(0)) relaidOut = true;
+                if (shift != null && shift.apply(0)) markRelaid("shiftZeroOld");
                 shift = new TopShift(container, next);
                 shifts.put(next, shift);
             }
@@ -1622,7 +1640,7 @@ final class HeaderBlurController {
         }
         // Size it in this pass. A 0×0 overlay used to skip the frame and drop the circles.
         layoutOverlayNow(h);
-        if (h.overlay.getWidth() <= 0 || h.overlay.getHeight() <= 0) relaidOut = true;
+        if (h.overlay.getWidth() <= 0 || h.overlay.getHeight() <= 0) markRelaid("overlay0");
         int wrapperAt = h.page.indexOfChild(h.wrapper);
         int overlayAt = h.page.indexOfChild(h.overlay);
         if (overlayAt >= 0 && wrapperAt >= 0 && overlayAt < wrapperAt) {

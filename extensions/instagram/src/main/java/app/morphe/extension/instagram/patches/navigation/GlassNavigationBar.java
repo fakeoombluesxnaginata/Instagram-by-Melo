@@ -61,6 +61,7 @@ public final class GlassNavigationBar {
             Context appCtx = ctx.getApplicationContext();
             if (!(appCtx instanceof Application)) return;
             registered = true;
+            app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics.install(appCtx);
             ((Application) appCtx).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 @Override
                 public void onActivityStarted(@NonNull Activity activity) {

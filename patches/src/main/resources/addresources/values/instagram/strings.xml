@@ -521,6 +521,12 @@
     <string name="piko_cancel">Cancel</string>
     <string name="piko_debug">Meloneko debug</string>
     <string name="piko_debug_desc">Adds debug option on some of the components for testing</string>
+    <string name="piko_debug_redact">Redact sensitive text</string>
+    <string name="piko_debug_redact_desc">Strips emails, tokens, query strings, long IDs, and unknown labels from exported logs</string>
+    <string name="piko_export_diagnostics">Export diagnostics</string>
+    <string name="piko_export_diagnostics_desc">Saves device info, settings, hook health, events, last crash, and app logcat to Downloads</string>
+    <string name="piko_hook_health">Hook &amp; resource health</string>
+    <string name="piko_hook_health_desc">Shows which Instagram resource IDs, classes, and hooks resolved on this version</string>
     <string name="piko_export_experiment_list">Export experiment list</string>
     <string name="piko_export_experiment_mappings">Export experiment mappings</string>
 

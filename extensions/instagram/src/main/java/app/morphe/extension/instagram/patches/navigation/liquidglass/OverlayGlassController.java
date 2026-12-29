@@ -20,6 +20,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.SystemClock;
+import app.morphe.extension.instagram.diagnostics.MelonekoDiagnostics;
 import android.util.Log;
 import android.view.SurfaceView;
 import android.view.View;
@@ -256,11 +257,14 @@ final class OverlayGlassController {
             lastScanAt = 0L;
         }
 
+        private long lastSlowPreDrawAt;
+
         @Override
         public boolean onPreDraw() {
             Activity activity = activityRef.get();
             View decor = decorRef.get();
             if (activity == null || decor == null || activity.isDestroyed()) return true;
+            long preDrawStart = MelonekoDiagnostics.enabled() ? SystemClock.uptimeMillis() : 0L;
             try {
                 boolean extraHeaders = LiquidGlassNavBar.glassExtraHeaders();
                 boolean searchPills = LiquidGlassNavBar.glassExploreSearch();
@@ -297,11 +301,23 @@ final class OverlayGlassController {
                     clearComposeShift();
                 }
             } catch (Throwable t) {
+                MelonekoDiagnostics.error("OVERLAY", "Overlay glass failed", t);
+                MelonekoDiagnostics.recordHook("OverlayGlassController", false, t.getClass().getSimpleName());
                 View d = decorRef.get();
                 if (d != null && d.getViewTreeObserver().isAlive()) {
                     d.getViewTreeObserver().removeOnPreDrawListener(this);
                 }
                 Log.e(LiquidGlassNavBar.TAG, "Overlay glass failed", t);
+            }
+            if (MelonekoDiagnostics.enabled() && preDrawStart > 0L) {
+                long dur = SystemClock.uptimeMillis() - preDrawStart;
+                if (dur >= 16L) {
+                    long now = SystemClock.uptimeMillis();
+                    if (now - lastSlowPreDrawAt >= 500L) {
+                        lastSlowPreDrawAt = now;
+                        MelonekoDiagnostics.log("PERF", "OVERLAY onPreDraw slow=" + dur + "ms");
+                    }
+                }
             }
             return true;
         }
