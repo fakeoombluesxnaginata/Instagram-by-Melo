@@ -458,6 +458,7 @@ public final class MelonekoDiagnostics {
         appendRecentEvents(sb, CRASH_BREADCRUMBS);
         try (FileOutputStream out = new FileOutputStream(target)) {
             out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable ignored) {
         }
     }
 
