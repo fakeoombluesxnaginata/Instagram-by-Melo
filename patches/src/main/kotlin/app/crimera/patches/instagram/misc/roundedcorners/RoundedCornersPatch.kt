@@ -49,7 +49,7 @@ val roundedCornersPatch =
     bytecodePatch(
         name = "Rounded media corners in feed, story and reels",
         description = "Rounds the corners of feed post media, stories and reels, and optionally shows the next carousel " +
-            "page peeking in from the right edge. Turn the switches on in Meloneko settings > Story, > Posts and > Reels.",
+            "page peeking in from the right edge. Turn the switches on in Instagram+ settings > Story, > Posts and > Reels.",
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)

@@ -104,7 +104,7 @@ private object IgCdsBottomSheetDialogFingerprint : Fingerprint(
 val glassNavigationBarPatch =
     patch(
         name = "Glass navigation bar",
-        description = "Uses unmodified southstar21 Liquid Glass navigation bar, headers, Reels, chats, and Glass Garage/Studio, plus Melo's extra Glass menus and screens. Enable in Meloneko settings > Appearance.",
+        description = "Uses unmodified southstar21 Liquid Glass navigation bar, headers, Reels, chats, and Glass Garage/Studio, plus Melo's extra Glass menus and screens. Enable in Instagram+ settings > Appearance.",
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)

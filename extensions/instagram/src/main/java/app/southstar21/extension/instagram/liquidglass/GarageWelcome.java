@@ -65,7 +65,7 @@ final class GarageWelcome {
         from.addView(garage.text("A note from", 13, garage.subColor, false));
         View logo = new View(garage.activity);
         logo.setBackground(new app.southstar21.extension.instagram.ui.Logo(garage.pal.dark));
-        logo.setContentDescription("Meloneko");
+        logo.setContentDescription("Instagram+");
         LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(146), dp(20));
         logoLp.setMarginStart(dp(4));
         from.addView(logo, logoLp);

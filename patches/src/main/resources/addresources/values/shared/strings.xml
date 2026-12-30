@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="piko_name" translatable="false">Meloneko</string>
-    <string name="piko_title_settings">Meloneko settings</string>
-    <string name="piko_title_piko_patches">Meloneko Patches</string>
+    <string name="piko_name" translatable="false">Instagram+</string>
+    <string name="piko_title_settings">Instagram+ settings</string>
+    <string name="piko_title_piko_patches">Instagram+ Patches</string>
 </resources>

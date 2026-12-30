@@ -1437,7 +1437,7 @@ final class GlassStudio extends StudioBase {
             {"Feel", "How the glass looks on every place: a style, or Frost, Milk and Rim light by hand. A "
                     + "place can have its own feel instead, on its page."},
             {"Where it shows", "The places this studio handles: tab bar, header, Reels, bottom blur, and screen edges. "
-                    + "Share menu, comments, and DM chats are under Meloneko extra glass."},
+                    + "Share menu, comments, and DM chats are under Instagram+ extra glass."},
             {"Bottom edge blur", "Turns the soft blur band behind the floating bottom bar on or off (non-Reels tabs). "
                     + "On Reels, use Frosted strip under Reels instead."},
             {"Frost", "How strongly what's behind the glass is blurred. Low is clearer, high is softer."},

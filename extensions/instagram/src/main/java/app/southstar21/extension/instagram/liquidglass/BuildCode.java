@@ -241,7 +241,7 @@ final class BuildCode {
 
     /** What Share sends: the build's name and code, and where to paste it. */
     static String message(String name, String code) {
-        return "My glass bar build \u201C" + name + "\u201D for Meloneko: " + code
+        return "My glass bar build \u201C" + name + "\u201D for Instagram+: " + code
                 + "\nTo try it: Navigation bar > Glass garage > My builds > + (Load a build).";
     }
 

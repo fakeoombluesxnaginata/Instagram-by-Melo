@@ -88,7 +88,7 @@ public final class RestartSplash {
             logo = new ImageView(activity);
             logo.setImageDrawable(host.logo(dark));
             logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            logo.setContentDescription("Meloneko");
+            logo.setContentDescription("Instagram+");
             float unit = 40 * density / LOGO_HEIGHT;
             LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                     Math.round((LOGO_HEIGHT + LOGO_PAD_TOP + LOGO_PAD_BOTTOM) * unit));

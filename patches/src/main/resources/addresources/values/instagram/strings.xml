@@ -230,7 +230,7 @@
     <string name="piko_glass_open_garage_desc">Full live Liquid Glass bar editor and presets</string>
     <string name="piko_glass_open_studio">Open Glass Studio</string>
     <string name="piko_glass_open_studio_desc">Editor for headers, Reels, bottom blur, and screen edges</string>
-    <string name="piko_glass_extras_panel">Meloneko extra glass</string>
+    <string name="piko_glass_extras_panel">Instagram+ extra glass</string>
     <string name="piko_glass_extras_panel_desc">Share sheet, comments, DM threads, Stories, search bars, and extra headers</string>
     <string name="piko_glass_cat_melo_extras">Extra glass menus &amp; screens</string>
     <string name="piko_glass_cat_behavior">Behavior</string>
@@ -485,18 +485,18 @@
     <string name="piko_navigation_tab_notifications">Notifications</string>
     <string name="piko_navigation_tab_create">Create</string>
     <string name="piko_navigation_saved_shortcut_label">Saved</string>
-    <string name="piko_navigation_settings_lockout_title">No Meloneko settings button</string>
-    <string name="piko_navigation_settings_lockout_message">This setup removes every Meloneko settings entry from the visible tabs. You can still open Meloneko settings by long-pressing the app icon and selecting Meloneko settings.</string>
+    <string name="piko_navigation_settings_lockout_title">No Instagram+ settings button</string>
+    <string name="piko_navigation_settings_lockout_message">This setup removes every Instagram+ settings entry from the visible tabs. You can still open Instagram+ settings by long-pressing the app icon and selecting Instagram+ settings.</string>
 
     <!-- Information Section -->
     <string name="piko_category_about">About</string>
-    <string name="piko_export_pref">Export Meloneko settings</string>
-    <string name="piko_import_pref">Import Meloneko settings</string>
+    <string name="piko_export_pref">Export Instagram+ settings</string>
+    <string name="piko_import_pref">Import Instagram+ settings</string>
     <string name="piko_apply_restart">Apply and restart</string>
-    <string name="piko_reset_pref">Reset Meloneko settings</string>
-    <string name="piko_reset_pref_confirm">Reset Meloneko settings?</string>
-    <string name="piko_reset_pref_success">Meloneko settings reset</string>
-    <string name="piko_reset_pref_failed">Failed to reset Meloneko settings</string>
+    <string name="piko_reset_pref">Reset Instagram+ settings</string>
+    <string name="piko_reset_pref_confirm">Reset Instagram+ settings?</string>
+    <string name="piko_reset_pref_success">Instagram+ settings reset</string>
+    <string name="piko_reset_pref_failed">Failed to reset Instagram+ settings</string>
     <string name="piko_app_version">App version: %s</string>
     <string name="piko_patch_version">Patch version: %s</string>
     <string name="piko_patch_info_title">Patch information</string>
@@ -519,7 +519,7 @@
     <string name="piko_apply">Apply</string>
     <string name="piko_reset">Reset</string>
     <string name="piko_cancel">Cancel</string>
-    <string name="piko_debug">Meloneko debug</string>
+    <string name="piko_debug">Instagram+ debug</string>
     <string name="piko_debug_desc">Adds debug option on some of the components for testing</string>
     <string name="piko_export_experiment_list">Export experiment list</string>
     <string name="piko_export_experiment_mappings">Export experiment mappings</string>
@@ -547,9 +547,9 @@
     <string name="piko_array_recmd_flag_state_disable">Disable</string>
 
     <!-- Welcome Message -->
-    <string name="piko_welcome_title">Welcome to Meloneko</string>
-    <string name="piko_welcome_message">To improve your experience with Meloneko, please vist Meloneko settings and adjust your preference</string>
-    <string name="piko_goto_piko_settings">Goto Meloneko settings</string>
+    <string name="piko_welcome_title">Welcome to Instagram+</string>
+    <string name="piko_welcome_message">To improve your experience with Instagram+, please vist Instagram+ settings and adjust your preference</string>
+    <string name="piko_goto_piko_settings">Goto Instagram+ settings</string>
     <string name="piko_no_internet">Please connect to internet</string>
     <string name="piko_tap_here">Tap here !!</string>
 
