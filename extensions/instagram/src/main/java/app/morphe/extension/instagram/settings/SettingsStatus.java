@@ -139,6 +139,10 @@ public class SettingsStatus {
     public static void hideStoryFollowButton() {
         hideStoryFollowButton = true;
     }
+    public static boolean refreshRateLock = false;
+    public static void refreshRateLock() {
+        refreshRateLock = true;
+    }
     public static boolean fixStoryPosition = false;
     public static void fixStoryPosition() {
         fixStoryPosition = true;
@@ -333,7 +337,7 @@ public class SettingsStatus {
     public static boolean moreOptionsOnProfile = false;
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean appearanceSection(Context context) {
-        return changeLikeAnimation || removeEmptyBottomSpace || glassNavigationBar || fontSection()
+        return changeLikeAnimation || removeEmptyBottomSpace || refreshRateLock || glassNavigationBar || fontSection()
                 || MaterialYouTheme.isAmoledAvailable() || MaterialYouTheme.isMaterialYouAvailable()
                 || canChangeAppIcon(context);
     }
@@ -459,6 +463,7 @@ public class SettingsStatus {
         FLAGS.put(str("piko_loop_story"),SettingsStatus.loopStory);
         FLAGS.put(str("piko_hide_story_follow_button"),SettingsStatus.hideStoryFollowButton);
         FLAGS.put(str("piko_fix_story_position"),SettingsStatus.fixStoryPosition);
+        FLAGS.put(str("piko_refresh_rate_lock"),SettingsStatus.refreshRateLock);
         FLAGS.put(str("piko_rounded_story_corners"),SettingsStatus.roundedStoryCorners);
         FLAGS.put(str("piko_rounded_story_corner_radius"),SettingsStatus.roundedStoryCorners);
         FLAGS.put(str("piko_rounded_reel_corners"),SettingsStatus.roundedReelCorners);

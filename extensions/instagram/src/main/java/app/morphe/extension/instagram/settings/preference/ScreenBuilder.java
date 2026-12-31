@@ -1106,6 +1106,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.refreshRateLock) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_refresh_rate_lock"),
+                            str("piko_refresh_rate_lock_desc"),
+                            Settings.REFRESH_RATE_LOCK
+                    )
+            );
+        }
         if (SettingsStatus.glassNavigationBar) {
             addPreference(
                     helper.switchPreference(

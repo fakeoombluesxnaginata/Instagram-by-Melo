@@ -101,6 +101,8 @@
     <string name="piko_copied">Disalin</string>
     <string name="piko_more_profile_options">Pilihan profil lainnya</string>
     <string name="piko_remove_empty_bottom_space">Hapus ruang kosong di bagian bawah</string>
+    <string name="piko_refresh_rate_lock">Gulir mulus (refresh rate maksimum)</string>
+    <string name="piko_refresh_rate_lock_desc">Meminta Android memakai refresh rate tertinggi yang didukung layar, misalnya 90, 120, atau 144Hz, selama Instagram dibuka. Tidak berlaku saat penghemat baterai aktif.</string>
     <!-- DM Section -->
     <string name="piko_category_dm">DM</string>
     <string name="piko_unlimited_replays">Jadikan media sementara menjadi permanen</string>

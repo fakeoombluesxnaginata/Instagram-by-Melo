@@ -221,6 +221,8 @@
     <string name="piko_copied">Copied</string>
     <string name="piko_more_profile_options">More profile options</string>
     <string name="piko_remove_empty_bottom_space">Remove empty bottom space</string>
+    <string name="piko_refresh_rate_lock">Smooth scrolling (max refresh rate)</string>
+    <string name="piko_refresh_rate_lock_desc">Asks Android to use the highest refresh rate your screen supports, such as 90, 120 or 144Hz, while Instagram is open. Has no effect while battery saver is on.</string>
     <string name="piko_glass_navigation_bar">Liquid Glass navigation bar</string>
     <string name="piko_glass_navigation_bar_desc">Turns the bottom bar into a floating iOS 26 Liquid Glass pill with live blur, refraction, and drag-to-switch gestures</string>
     <string name="piko_glass_navigation_bar_customize">Customize Liquid Glass</string>

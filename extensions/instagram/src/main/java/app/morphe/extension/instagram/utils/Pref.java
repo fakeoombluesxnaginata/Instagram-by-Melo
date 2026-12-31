@@ -460,6 +460,10 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.HIDE_STORY_FOLLOW_BUTTON) ? 0 : original;
     }
 
+    public static boolean refreshRateLock() {
+        return SharedPref.getBooleanPref(Settings.REFRESH_RATE_LOCK);
+    }
+
     public static boolean fixStoryPosition() {
         return SharedPref.getBooleanPref(Settings.FIX_STORY_POSITION);
     }

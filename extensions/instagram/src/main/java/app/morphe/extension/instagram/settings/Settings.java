@@ -79,6 +79,7 @@ public class Settings {
     public static final BooleanSetting LOOP_STORY = new BooleanSetting("loop_story", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_STORY_FOLLOW_BUTTON = new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
     public static final BooleanSetting FIX_STORY_POSITION = new BooleanSetting("fix_story_position", true, NOT_REQUIRED);
+    public static final BooleanSetting REFRESH_RATE_LOCK = new BooleanSetting("refresh_rate_lock", true, NOT_REQUIRED);
     public static final BooleanSetting ROUNDED_STORY_CORNERS = new BooleanSetting("rounded_story_corners", false, NOT_REQUIRED);
     public static final StringSetting ROUNDED_STORY_CORNER_RADIUS = new StringSetting("rounded_story_corner_radius", "16", NOT_REQUIRED);
     public static final BooleanSetting ROUNDED_REEL_CORNERS = new BooleanSetting("rounded_reel_corners", false, NOT_REQUIRED);
