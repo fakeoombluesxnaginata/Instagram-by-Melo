@@ -784,6 +784,30 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.INBOX_LOCK);
     }
 
+    public static boolean blockBlendVisit() {
+        return SharedPref.getBooleanPref(Settings.BLOCK_BLEND_VISIT);
+    }
+
+    public static boolean blockCrashDiagnostics() {
+        return SharedPref.getBooleanPref(Settings.BLOCK_CRASH_DIAGNOSTICS);
+    }
+
+    public static boolean zeroAdId() {
+        return SharedPref.getBooleanPref(Settings.ZERO_AD_ID);
+    }
+
+    public static boolean unlockFlagSecure() {
+        return SharedPref.getBooleanPref(Settings.UNLOCK_FLAG_SECURE);
+    }
+
+    public static boolean autoEcoMode() {
+        return SharedPref.getBooleanPref(Settings.AUTO_ECO_MODE);
+    }
+
+    public static boolean autoCacheCleaner() {
+        return SharedPref.getBooleanPref(Settings.AUTO_CACHE_CLEANER);
+    }
+
     public static boolean appLock() {
         return SharedPref.getBooleanPref(Settings.APP_LOCK);
     }

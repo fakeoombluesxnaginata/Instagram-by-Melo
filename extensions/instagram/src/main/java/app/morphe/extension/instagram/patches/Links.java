@@ -95,6 +95,9 @@ public class Links {
                         || path.contains("/feed/injected_reels_media/")
                         || path.contains("/api/v1/ads/graphql/")) {
                     shouldBlockUri = DISABLE_ADS;
+                } else {
+                    shouldBlockUri = app.morphe.extension.instagram.patches.security.PrivacyShield
+                            .shouldBlock(path.toLowerCase(java.util.Locale.ROOT));
                 }
 
             }

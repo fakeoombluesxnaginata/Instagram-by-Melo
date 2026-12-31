@@ -96,7 +96,22 @@ public class SettingsStatus {
     public static void inboxLock() { inboxLock = true; }
     public static boolean appLock = false;
     public static void appLock() { appLock = true; }
-    public static boolean securitySection() { return appLock; }
+    public static boolean blockBlendVisit = false;
+    public static void blockBlendVisit() { blockBlendVisit = true; }
+    public static boolean blockCrashDiagnostics = false;
+    public static void blockCrashDiagnostics() { blockCrashDiagnostics = true; }
+    public static boolean zeroAdId = false;
+    public static void zeroAdId() { zeroAdId = true; }
+    public static boolean unlockFlagSecure = false;
+    public static void unlockFlagSecure() { unlockFlagSecure = true; }
+    public static boolean autoEcoMode = false;
+    public static void autoEcoMode() { autoEcoMode = true; }
+    public static boolean autoCacheCleaner = false;
+    public static void autoCacheCleaner() { autoCacheCleaner = true; }
+    public static boolean securitySection() {
+        return appLock || blockBlendVisit || blockCrashDiagnostics || zeroAdId
+                || unlockFlagSecure || autoEcoMode || autoCacheCleaner;
+    }
     public static boolean hiddenChats = false;
     public static void hiddenChats() {
         hiddenChats = true;
@@ -481,6 +496,12 @@ public class SettingsStatus {
         FLAGS.put(str("piko_inbox_lock"),SettingsStatus.inboxLock);
         FLAGS.put(str("piko_app_lock"),SettingsStatus.appLock);
         FLAGS.put(str("piko_app_lock_timeout"),SettingsStatus.appLock);
+        FLAGS.put(str("piko_block_blend_visit"),SettingsStatus.blockBlendVisit);
+        FLAGS.put(str("piko_block_crash_diagnostics"),SettingsStatus.blockCrashDiagnostics);
+        FLAGS.put(str("piko_zero_ad_id"),SettingsStatus.zeroAdId);
+        FLAGS.put(str("piko_unlock_flag_secure"),SettingsStatus.unlockFlagSecure);
+        FLAGS.put(str("piko_auto_eco_mode"),SettingsStatus.autoEcoMode);
+        FLAGS.put(str("piko_auto_cache_cleaner"),SettingsStatus.autoCacheCleaner);
         FLAGS.put(str("piko_hidden_chats"),SettingsStatus.hiddenChats);
 
         FLAGS.put(str("piko_disable_double_tap_to_like"),SettingsStatus.disableDoubleTapLike);

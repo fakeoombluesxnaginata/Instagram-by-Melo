@@ -1,0 +1,737 @@
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/Links.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/Links.java
+index 23c4ad3..d4ad0d1 100644
+--- a/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/Links.java
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/Links.java
+@@ -95,6 +95,9 @@ public class Links {
+                         || path.contains("/feed/injected_reels_media/")
+                         || path.contains("/api/v1/ads/graphql/")) {
+                     shouldBlockUri = DISABLE_ADS;
++                } else {
++                    shouldBlockUri = app.morphe.extension.instagram.patches.security.PrivacyShield
++                            .shouldBlock(path.toLowerCase(java.util.Locale.ROOT));
+                 }
+ 
+             }
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/AdIdGuard.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/AdIdGuard.java
+new file mode 100644
+index 0000000..2b60dc6
+--- /dev/null
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/AdIdGuard.java
+@@ -0,0 +1,29 @@
++package app.morphe.extension.instagram.patches.security;
++
++import app.morphe.extension.instagram.settings.SettingsStatus;
++import app.morphe.extension.instagram.utils.Pref;
++
++/** Gives Instagram the same answer Google gives when a user resets or opts out of the advertising ID. */
++public final class AdIdGuard {
++    private static final String ZERO_ID = "00000000-0000-0000-0000-000000000000";
++
++    private AdIdGuard() {
++    }
++
++    public static boolean shouldSuppress() {
++        try {
++            return SettingsStatus.zeroAdId && Pref.zeroAdId();
++        } catch (Throwable ignored) {
++            return false;
++        }
++    }
++
++    /** AdvertisingIdClient.Info(zero id, limitAdTracking = true), built by reflection to avoid a compile dependency. */
++    public static Object zeroInfo(Class<?> infoClass) {
++        try {
++            return infoClass.getConstructor(String.class, boolean.class).newInstance(ZERO_ID, true);
++        } catch (Throwable ignored) {
++            return null;
++        }
++    }
++}
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/CacheCleaner.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/CacheCleaner.java
+new file mode 100644
+index 0000000..33d1fd0
+--- /dev/null
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/CacheCleaner.java
+@@ -0,0 +1,70 @@
++package app.morphe.extension.instagram.patches.security;
++
++import android.content.Context;
++
++import java.io.File;
++
++import app.morphe.extension.instagram.settings.SettingsStatus;
++import app.morphe.extension.instagram.utils.Pref;
++
++/**
++ * Once per app start, a few seconds after launch, deletes cache files older than a day when the
++ * cache has grown past a size limit. Recent files are kept so playback and images in use are safe.
++ */
++final class CacheCleaner {
++    private static final long SIZE_LIMIT_BYTES = 512L * 1024 * 1024;
++    private static final long MIN_AGE_MS = 24L * 60 * 60 * 1000;
++    private static final long START_DELAY_MS = 8_000L;
++
++    private CacheCleaner() {
++    }
++
++    static void scheduleIfEnabled(final Context context) {
++        if (!SettingsStatus.autoCacheCleaner) return;
++
++        Thread thread = new Thread(() -> {
++            try {
++                Thread.sleep(START_DELAY_MS);
++                if (!Pref.autoCacheCleaner()) return;
++
++                File internal = context.getCacheDir();
++                File external = context.getExternalCacheDir();
++                if (size(internal) + size(external) < SIZE_LIMIT_BYTES) return;
++
++                long cutoff = System.currentTimeMillis() - MIN_AGE_MS;
++                deleteOldFiles(internal, cutoff);
++                deleteOldFiles(external, cutoff);
++            } catch (Throwable ignored) {
++                // Cleaning is best effort.
++            }
++        }, "ig-cache-cleaner");
++        thread.setDaemon(true);
++        thread.setPriority(Thread.MIN_PRIORITY);
++        thread.start();
++    }
++
++    private static long size(File file) {
++        if (file == null || !file.exists()) return 0L;
++        if (file.isFile()) return file.length();
++        long total = 0L;
++        File[] children = file.listFiles();
++        if (children != null) {
++            for (File child : children) total += size(child);
++        }
++        return total;
++    }
++
++    private static void deleteOldFiles(File dir, long cutoff) {
++        if (dir == null || !dir.isDirectory()) return;
++        File[] children = dir.listFiles();
++        if (children == null) return;
++        for (File child : children) {
++            if (child.isDirectory()) {
++                deleteOldFiles(child, cutoff);
++            } else if (child.lastModified() < cutoff) {
++                //noinspection ResultOfMethodCallIgnored
++                child.delete();
++            }
++        }
++    }
++}
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/EcoMode.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/EcoMode.java
+new file mode 100644
+index 0000000..74740a5
+--- /dev/null
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/EcoMode.java
+@@ -0,0 +1,51 @@
++package app.morphe.extension.instagram.patches.security;
++
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.net.ConnectivityManager;
++import android.os.BatteryManager;
++import android.os.SystemClock;
++
++import app.morphe.extension.crimera.PikoUtils;
++
++/** Decides whether the phone is in a state where Instagram should skip non-essential uploads. */
++public final class EcoMode {
++    private static final long CACHE_MS = 60_000L;
++    private static long checkedAt = -CACHE_MS;
++    private static boolean active;
++
++    private EcoMode() {
++    }
++
++    /** True on low battery (20% or less, not charging) or on a metered connection. Cached for a minute. */
++    public static synchronized boolean isActive() {
++        long now = SystemClock.elapsedRealtime();
++        if (now - checkedAt < CACHE_MS) return active;
++        checkedAt = now;
++        active = compute();
++        return active;
++    }
++
++    private static boolean compute() {
++        try {
++            Context context = PikoUtils.getContext();
++            if (context == null) return false;
++
++            Intent battery = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
++            if (battery != null) {
++                int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
++                int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
++                int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
++                boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING
++                        || status == BatteryManager.BATTERY_STATUS_FULL;
++                if (level >= 0 && scale > 0 && !charging && (level * 100f) / scale <= 20f) return true;
++            }
++
++            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
++            return cm != null && cm.isActiveNetworkMetered();
++        } catch (Throwable ignored) {
++            return false;
++        }
++    }
++}
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/PrivacyShield.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/PrivacyShield.java
+new file mode 100644
+index 0000000..c804577
+--- /dev/null
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/PrivacyShield.java
+@@ -0,0 +1,24 @@
++package app.morphe.extension.instagram.patches.security;
++
++import app.morphe.extension.instagram.settings.SettingsStatus;
++import app.morphe.extension.instagram.utils.Pref;
++
++/** Request-path rules for the privacy shield, called from Links.interceptUri. */
++public final class PrivacyShield {
++    private PrivacyShield() {
++    }
++
++    /** @param lowerPath the request path, already lower-cased */
++    public static boolean shouldBlock(String lowerPath) {
++        if (lowerPath.contains("blend/visit")) {
++            return SettingsStatus.blockBlendVisit && Pref.blockBlendVisit();
++        }
++        if (lowerPath.contains("crash_report") || lowerPath.contains("mobile_diagnostics")) {
++            return SettingsStatus.blockCrashDiagnostics && Pref.blockCrashDiagnostics();
++        }
++        if (lowerPath.contains("logging_client_events") || lowerPath.contains("app_rating_prompt")) {
++            return SettingsStatus.autoEcoMode && Pref.autoEcoMode() && EcoMode.isActive();
++        }
++        return false;
++    }
++}
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/SecurityRuntime.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/SecurityRuntime.java
+new file mode 100644
+index 0000000..d0c74ed
+--- /dev/null
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/patches/security/SecurityRuntime.java
+@@ -0,0 +1,108 @@
++package app.morphe.extension.instagram.patches.security;
++
++import android.app.Activity;
++import android.app.Application;
++import android.content.Context;
++import android.os.Bundle;
++import android.view.View;
++import android.view.ViewTreeObserver;
++import android.view.Window;
++import android.view.WindowManager;
++
++import java.util.Collections;
++import java.util.Set;
++import java.util.WeakHashMap;
++
++import app.morphe.extension.instagram.settings.SettingsStatus;
++import app.morphe.extension.instagram.utils.Pref;
++
++/**
++ * Runtime half of the privacy shield: removes FLAG_SECURE from Instagram windows and starts the
++ * cache cleaner. Installed once from Application.onCreate.
++ */
++public final class SecurityRuntime {
++    private static boolean registered;
++    private static final Set<Activity> WATCHED = Collections.newSetFromMap(new WeakHashMap<>());
++
++    private SecurityRuntime() {
++    }
++
++    public static synchronized void install(Context context) {
++        if (registered || context == null) return;
++
++        Context appContext = context.getApplicationContext();
++        Application application = appContext instanceof Application
++                ? (Application) appContext
++                : (context instanceof Application ? (Application) context : null);
++        if (application == null) return;
++
++        application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
++            @Override
++            public void onActivityCreated(Activity activity, Bundle state) {
++                unlockScreenshots(activity);
++            }
++
++            @Override
++            public void onActivityStarted(Activity activity) {
++                unlockScreenshots(activity);
++            }
++
++            @Override
++            public void onActivityResumed(Activity activity) {
++                unlockScreenshots(activity);
++            }
++
++            @Override
++            public void onActivityPaused(Activity activity) {
++            }
++
++            @Override
++            public void onActivityStopped(Activity activity) {
++            }
++
++            @Override
++            public void onActivitySaveInstanceState(Activity activity, Bundle state) {
++            }
++
++            @Override
++            public void onActivityDestroyed(Activity activity) {
++                WATCHED.remove(activity);
++            }
++        });
++        registered = true;
++
++        CacheCleaner.scheduleIfEnabled(application);
++    }
++
++    private static boolean unlockEnabled() {
++        return SettingsStatus.unlockFlagSecure && Pref.unlockFlagSecure();
++    }
++
++    private static void unlockScreenshots(Activity activity) {
++        try {
++            if (activity == null || !unlockEnabled()) return;
++            final Window window = activity.getWindow();
++            if (window == null) return;
++
++            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
++
++            // Instagram can set the flag again after the screen is shown (view-once media, for
++            // example), so also check before every frame.
++            if (WATCHED.add(activity)) {
++                View decor = window.getDecorView();
++                decor.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
++                    @Override
++                    public boolean onPreDraw() {
++                        if ((window.getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0
++                                && unlockEnabled()) {
++                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
++                        }
++                        return true;
++                    }
++                });
++            }
++        } catch (Throwable ignored) {
++            // A window quirk must never crash the app.
++        }
++    }
++}
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/Settings.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/Settings.java
+index 4638720..fe1eb3e 100644
+--- a/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/Settings.java
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/Settings.java
+@@ -100,6 +100,12 @@ public class Settings {
+     public static final BooleanSetting INBOX_LOCK_NOTIFICATIONS = new BooleanSetting("inbox_lock_notifications", false, NOT_REQUIRED);
+     public static final BooleanSetting APP_LOCK = new BooleanSetting("app_lock", false, NOT_REQUIRED);
+     public static final StringSetting APP_LOCK_TIMEOUT = new StringSetting("app_lock_timeout", "0", NOT_REQUIRED);
++    public static final BooleanSetting BLOCK_BLEND_VISIT = new BooleanSetting("block_blend_visit", true, NOT_REQUIRED);
++    public static final BooleanSetting BLOCK_CRASH_DIAGNOSTICS = new BooleanSetting("block_crash_diagnostics", true, NOT_REQUIRED);
++    public static final BooleanSetting ZERO_AD_ID = new BooleanSetting("zero_ad_id", true, NOT_REQUIRED);
++    public static final BooleanSetting UNLOCK_FLAG_SECURE = new BooleanSetting("unlock_flag_secure", false, NOT_REQUIRED);
++    public static final BooleanSetting AUTO_ECO_MODE = new BooleanSetting("auto_eco_mode", false, NOT_REQUIRED);
++    public static final BooleanSetting AUTO_CACHE_CLEANER = new BooleanSetting("auto_cache_cleaner", false, NOT_REQUIRED);
+     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
+     public static final BooleanSetting HIDDEN_CHATS_MUTE = new BooleanSetting("hidden_chats_mute", true, NOT_REQUIRED);
+     public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON = new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/SettingsStatus.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/SettingsStatus.java
+index c263c59..b482848 100644
+--- a/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/SettingsStatus.java
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/SettingsStatus.java
+@@ -96,7 +96,22 @@ public class SettingsStatus {
+     public static void inboxLock() { inboxLock = true; }
+     public static boolean appLock = false;
+     public static void appLock() { appLock = true; }
+-    public static boolean securitySection() { return appLock; }
++    public static boolean blockBlendVisit = false;
++    public static void blockBlendVisit() { blockBlendVisit = true; }
++    public static boolean blockCrashDiagnostics = false;
++    public static void blockCrashDiagnostics() { blockCrashDiagnostics = true; }
++    public static boolean zeroAdId = false;
++    public static void zeroAdId() { zeroAdId = true; }
++    public static boolean unlockFlagSecure = false;
++    public static void unlockFlagSecure() { unlockFlagSecure = true; }
++    public static boolean autoEcoMode = false;
++    public static void autoEcoMode() { autoEcoMode = true; }
++    public static boolean autoCacheCleaner = false;
++    public static void autoCacheCleaner() { autoCacheCleaner = true; }
++    public static boolean securitySection() {
++        return appLock || blockBlendVisit || blockCrashDiagnostics || zeroAdId
++                || unlockFlagSecure || autoEcoMode || autoCacheCleaner;
++    }
+     public static boolean hiddenChats = false;
+     public static void hiddenChats() {
+         hiddenChats = true;
+@@ -476,6 +491,12 @@ public class SettingsStatus {
+         FLAGS.put(str("piko_inbox_lock"),SettingsStatus.inboxLock);
+         FLAGS.put(str("piko_app_lock"),SettingsStatus.appLock);
+         FLAGS.put(str("piko_app_lock_timeout"),SettingsStatus.appLock);
++        FLAGS.put(str("piko_block_blend_visit"),SettingsStatus.blockBlendVisit);
++        FLAGS.put(str("piko_block_crash_diagnostics"),SettingsStatus.blockCrashDiagnostics);
++        FLAGS.put(str("piko_zero_ad_id"),SettingsStatus.zeroAdId);
++        FLAGS.put(str("piko_unlock_flag_secure"),SettingsStatus.unlockFlagSecure);
++        FLAGS.put(str("piko_auto_eco_mode"),SettingsStatus.autoEcoMode);
++        FLAGS.put(str("piko_auto_cache_cleaner"),SettingsStatus.autoCacheCleaner);
+         FLAGS.put(str("piko_hidden_chats"),SettingsStatus.hiddenChats);
+ 
+         FLAGS.put(str("piko_disable_double_tap_to_like"),SettingsStatus.disableDoubleTapLike);
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/preference/ScreenBuilder.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/preference/ScreenBuilder.java
+index 4bef644..1358224 100644
+--- a/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/preference/ScreenBuilder.java
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/settings/preference/ScreenBuilder.java
+@@ -124,6 +124,48 @@ public class ScreenBuilder {
+                     () -> SharedPref.getBooleanPref(Settings.APP_LOCK)
+             ));
+         }
++        if (SettingsStatus.blockCrashDiagnostics) {
++            addPreference(helper.switchPreference(
++                    str("piko_block_crash_diagnostics"),
++                    str("piko_block_crash_diagnostics_desc"),
++                    Settings.BLOCK_CRASH_DIAGNOSTICS
++            ));
++        }
++        if (SettingsStatus.blockBlendVisit) {
++            addPreference(helper.switchPreference(
++                    str("piko_block_blend_visit"),
++                    str("piko_block_blend_visit_desc"),
++                    Settings.BLOCK_BLEND_VISIT
++            ));
++        }
++        if (SettingsStatus.zeroAdId) {
++            addPreference(helper.switchPreference(
++                    str("piko_zero_ad_id"),
++                    str("piko_zero_ad_id_desc"),
++                    Settings.ZERO_AD_ID
++            ));
++        }
++        if (SettingsStatus.unlockFlagSecure) {
++            addPreference(helper.switchPreference(
++                    str("piko_unlock_flag_secure"),
++                    str("piko_unlock_flag_secure_desc"),
++                    Settings.UNLOCK_FLAG_SECURE
++            ));
++        }
++        if (SettingsStatus.autoEcoMode) {
++            addPreference(helper.switchPreference(
++                    str("piko_auto_eco_mode"),
++                    str("piko_auto_eco_mode_desc"),
++                    Settings.AUTO_ECO_MODE
++            ));
++        }
++        if (SettingsStatus.autoCacheCleaner) {
++            addPreference(helper.switchPreference(
++                    str("piko_auto_cache_cleaner"),
++                    str("piko_auto_cache_cleaner_desc"),
++                    Settings.AUTO_CACHE_CLEANER
++            ));
++        }
+     }
+ 
+     public void buildGlassNavigationBarSection() {
+diff --git a/extensions/instagram/src/main/java/app/morphe/extension/instagram/utils/Pref.java b/extensions/instagram/src/main/java/app/morphe/extension/instagram/utils/Pref.java
+index a3e759a..500bb17 100644
+--- a/extensions/instagram/src/main/java/app/morphe/extension/instagram/utils/Pref.java
++++ b/extensions/instagram/src/main/java/app/morphe/extension/instagram/utils/Pref.java
+@@ -788,6 +788,30 @@ public class Pref {
+         return SharedPref.getBooleanPref(Settings.INBOX_LOCK);
+     }
+ 
++    public static boolean blockBlendVisit() {
++        return SharedPref.getBooleanPref(Settings.BLOCK_BLEND_VISIT);
++    }
++
++    public static boolean blockCrashDiagnostics() {
++        return SharedPref.getBooleanPref(Settings.BLOCK_CRASH_DIAGNOSTICS);
++    }
++
++    public static boolean zeroAdId() {
++        return SharedPref.getBooleanPref(Settings.ZERO_AD_ID);
++    }
++
++    public static boolean unlockFlagSecure() {
++        return SharedPref.getBooleanPref(Settings.UNLOCK_FLAG_SECURE);
++    }
++
++    public static boolean autoEcoMode() {
++        return SharedPref.getBooleanPref(Settings.AUTO_ECO_MODE);
++    }
++
++    public static boolean autoCacheCleaner() {
++        return SharedPref.getBooleanPref(Settings.AUTO_CACHE_CLEANER);
++    }
++
+     public static boolean appLock() {
+         return SharedPref.getBooleanPref(Settings.APP_LOCK);
+     }
+diff --git a/patches/src/main/kotlin/app/crimera/patches/instagram/misc/privacyshield/PrivacyShieldPatches.kt b/patches/src/main/kotlin/app/crimera/patches/instagram/misc/privacyshield/PrivacyShieldPatches.kt
+new file mode 100644
+index 0000000..c5fc7de
+--- /dev/null
++++ b/patches/src/main/kotlin/app/crimera/patches/instagram/misc/privacyshield/PrivacyShieldPatches.kt
+@@ -0,0 +1,163 @@
++/*
++ * Copyright (C) 2026 piko <https://github.com/crimera/piko>
++ * Features inspired by k4z3x0r/kazexor-patches (GPL-3.0-or-later); implemented independently.
++ *
++ * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
++ */
++
++package app.crimera.patches.instagram.misc.privacyshield
++
++import app.crimera.patches.instagram.links.interceptUriPatch
++import app.crimera.patches.instagram.misc.settings.settingsPatch
++import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
++import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
++import app.crimera.patches.instagram.utils.enableSettings
++import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
++import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
++import app.morphe.patcher.patch.PatchException
++import app.morphe.patcher.patch.classDefByOrNull
++import app.morphe.patcher.patch.document
++import app.morphe.patcher.patch.mutableClassDefBy
++import app.morphe.patcher.patch.patch
++import app.morphe.patcher.util.smali.ExternalLabel
++import org.w3c.dom.Element
++
++private const val AD_ID_GUARD_DESCRIPTOR = "$PATCHES_DESCRIPTOR/security/AdIdGuard;"
++private const val AD_ID_CLIENT = "Lcom/google/android/gms/ads/identifier/AdvertisingIdClient;"
++private const val AD_ID_INFO = "Lcom/google/android/gms/ads/identifier/AdvertisingIdClient\$Info;"
++
++@Suppress("unused")
++val blockBlendVisitPatch =
++    patch(
++        name = "Block Blend visit reporting",
++        description = "Stops Instagram from telling the server when you open a shared Blend feed.",
++    ) {
++        compatibleWith(COMPATIBILITY_INSTAGRAM)
++        dependsOn(settingsPatch, interceptUriPatch)
++
++        execute {
++            enableSettings("blockBlendVisit")
++        }
++    }
++
++@Suppress("unused")
++val blockCrashDiagnosticsPatch =
++    patch(
++        name = "Block crash & diagnostics uploads",
++        description = "Stops Instagram from uploading crash reports and mobile diagnostics in the background.",
++    ) {
++        compatibleWith(COMPATIBILITY_INSTAGRAM)
++        dependsOn(settingsPatch, interceptUriPatch)
++
++        execute {
++            enableSettings("blockCrashDiagnostics")
++        }
++    }
++
++@Suppress("unused")
++val autoEcoCachePatch =
++    patch(
++        name = "Auto eco mode & cache cleaner",
++        description = "Skips analytics event uploads and the app rating prompt on low battery or a metered connection, " +
++            "and clears cache files older than a day when the cache passes 512 MB.",
++    ) {
++        compatibleWith(COMPATIBILITY_INSTAGRAM)
++        dependsOn(settingsPatch, interceptUriPatch, securityRuntimeHookPatch)
++
++        execute {
++            enableSettings("autoEcoMode")
++            enableSettings("autoCacheCleaner")
++        }
++    }
++
++@Suppress("unused")
++val unlockFlagSecurePatch =
++    patch(
++        name = "Unlock screenshots (FLAG_SECURE)",
++        description = "Removes Android's screenshot and screen recording block from Instagram screens.",
++    ) {
++        compatibleWith(COMPATIBILITY_INSTAGRAM)
++        dependsOn(settingsPatch, securityRuntimeHookPatch)
++
++        execute {
++            enableSettings("unlockFlagSecure")
++        }
++    }
++
++@Suppress("unused")
++val zeroAdIdPatch =
++    patch(
++        name = "Zero advertising ID",
++        description = "Makes Instagram see an empty advertising ID with ad tracking limited, " +
++            "the same answer Google gives when you opt out of ad personalization.",
++    ) {
++        compatibleWith(COMPATIBILITY_INSTAGRAM)
++        dependsOn(settingsPatch)
++
++        execute {
++            // The class is only present when Instagram bundles the Google ads identifier library.
++            if (classDefByOrNull(AD_ID_CLIENT) == null) return@execute
++
++            val client = mutableClassDefBy(AD_ID_CLIENT)
++            val method =
++                client.methods.firstOrNull {
++                    it.name == "getAdvertisingIdInfo" &&
++                        it.parameterTypes.map { type -> type.toString() } == listOf("Landroid/content/Context;") &&
++                        it.implementation != null
++                } ?: throw PatchException("AdvertisingIdClient.getAdvertisingIdInfo(Context) not found")
++
++            // Static method with one parameter: v0 is only free when there is at least one local register.
++            if (method.implementation!!.registerCount - 1 < 1) {
++                throw PatchException("getAdvertisingIdInfo has no free register for the guard")
++            }
++
++            method.addInstructionsWithLabels(
++                0,
++                """
++                    invoke-static {}, $AD_ID_GUARD_DESCRIPTOR->shouldSuppress()Z
++                    move-result v0
++                    if-eqz v0, :allow_ad_id
++                    const-class v0, $AD_ID_INFO
++                    invoke-static {v0}, $AD_ID_GUARD_DESCRIPTOR->zeroInfo(Ljava/lang/Class;)Ljava/lang/Object;
++                    move-result-object v0
++                    check-cast v0, $AD_ID_INFO
++                    return-object v0
++                """,
++                ExternalLabel("allow_ad_id", method.getInstruction(0)),
++            )
++
++            enableSettings("zeroAdId")
++        }
++    }
++
++private val STRIPPABLE_PERMISSIONS =
++    setOf(
++        "com.google.android.gms.permission.AD_ID",
++        "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
++        "android.permission.ACCESS_ADSERVICES_AD_ID",
++        "android.permission.ACCESS_ADSERVICES_TOPICS",
++        "android.permission.ACTIVITY_RECOGNITION",
++        "android.permission.BODY_SENSORS",
++    )
++
++@Suppress("unused")
++val stripManifestPermissionsPatch =
++    patch(
++        name = "Strip unused manifest permissions",
++        description = "Removes advertising ID, ad services and motion sensor permissions Instagram doesn't need " +
++            "from AndroidManifest.xml.",
++        default = false,
++    ) {
++        compatibleWith(COMPATIBILITY_INSTAGRAM)
++
++        execute {
++            document("AndroidManifest.xml").use { manifest ->
++                val nodes = manifest.getElementsByTagName("uses-permission")
++                val remove =
++                    (0 until nodes.length)
++                        .mapNotNull { nodes.item(it) as? Element }
++                        .filter { it.getAttribute("android:name") in STRIPPABLE_PERMISSIONS }
++                remove.forEach { it.parentNode?.removeChild(it) }
++            }
++        }
++    }
+diff --git a/patches/src/main/kotlin/app/crimera/patches/instagram/misc/privacyshield/SecurityRuntimeHookPatch.kt b/patches/src/main/kotlin/app/crimera/patches/instagram/misc/privacyshield/SecurityRuntimeHookPatch.kt
+new file mode 100644
+index 0000000..e5aabc1
+--- /dev/null
++++ b/patches/src/main/kotlin/app/crimera/patches/instagram/misc/privacyshield/SecurityRuntimeHookPatch.kt
+@@ -0,0 +1,48 @@
++/*
++ * Copyright (C) 2026 piko <https://github.com/crimera/piko>
++ * Features inspired by k4z3x0r/kazexor-patches (GPL-3.0-or-later); implemented independently.
++ *
++ * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
++ */
++
++package app.crimera.patches.instagram.misc.privacyshield
++
++import app.crimera.patches.instagram.misc.settings.settingsPatch
++import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
++import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
++import app.morphe.patcher.Fingerprint
++import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
++import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
++import app.morphe.patcher.patch.patch
++import app.morphe.util.indexOfFirstInstructionOrThrow
++import com.android.tools.smali.dexlib2.Opcode
++import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
++
++internal const val SECURITY_RUNTIME_DESCRIPTOR = "$PATCHES_DESCRIPTOR/security/SecurityRuntime;"
++
++private object PrivacyShieldAppShellOnCreateFingerprint : Fingerprint(
++    definingClass = "Lcom/instagram/app/InstagramAppShell;",
++    name = "onCreate",
++)
++
++/** Starts [SECURITY_RUNTIME_DESCRIPTOR] once, from Application.onCreate. Shared by the patches that need it. */
++internal val securityRuntimeHookPatch =
++    patch(
++        description = "Starts the privacy shield runtime when the app starts.",
++    ) {
++        compatibleWith(COMPATIBILITY_INSTAGRAM)
++        dependsOn(settingsPatch)
++
++        execute {
++            PrivacyShieldAppShellOnCreateFingerprint.method.apply {
++                val superCall = indexOfFirstInstructionOrThrow(Opcode.INVOKE_SUPER)
++                val contextRegister = getInstruction<FiveRegisterInstruction>(superCall).registerC
++
++                addInstruction(
++                    superCall + 1,
++                    "invoke-static/range {v$contextRegister .. v$contextRegister}, " +
++                        "$SECURITY_RUNTIME_DESCRIPTOR->install(Landroid/content/Context;)V",
++                )
++            }
++        }
++    }
+diff --git a/patches/src/main/resources/addresources/values-in-rID/instagram/strings.xml b/patches/src/main/resources/addresources/values-in-rID/instagram/strings.xml
+index d147e66..8ef5cc5 100644
+--- a/patches/src/main/resources/addresources/values-in-rID/instagram/strings.xml
++++ b/patches/src/main/resources/addresources/values-in-rID/instagram/strings.xml
+@@ -350,4 +350,16 @@
+     <string name="piko_media_link">tautan</string>
+     <string name="piko_media_activity">aktivitas</string>
+     <!-- Recommended flags -->
++    <string name="piko_block_blend_visit">Blokir pelaporan kunjungan Blend</string>
++    <string name="piko_block_blend_visit_desc">Tidak memberi tahu Instagram saat kamu membuka feed Blend bersama.</string>
++    <string name="piko_block_crash_diagnostics">Blokir unggahan crash &amp; diagnostik</string>
++    <string name="piko_block_crash_diagnostics_desc">Menghentikan unggahan laporan crash dan diagnostik seluler di latar belakang.</string>
++    <string name="piko_zero_ad_id">ID iklan nol</string>
++    <string name="piko_zero_ad_id_desc">Instagram melihat ID iklan kosong dengan pelacakan iklan dibatasi. Mulai ulang aplikasi setelah mengubahnya.</string>
++    <string name="piko_unlock_flag_secure">Izinkan screenshot di mana saja</string>
++    <string name="piko_unlock_flag_secure_desc">Menghapus blokir screenshot dan rekam layar Android dari layar Instagram.</string>
++    <string name="piko_auto_eco_mode">Mode eco otomatis</string>
++    <string name="piko_auto_eco_mode_desc">Saat baterai lemah atau koneksi berbayar, melewati unggahan analitik dan permintaan rating aplikasi.</string>
++    <string name="piko_auto_cache_cleaner">Pembersih cache otomatis</string>
++    <string name="piko_auto_cache_cleaner_desc">Saat aplikasi dibuka, menghapus file cache yang lebih dari sehari jika cache melebihi 512 MB.</string>
+ </resources>
+diff --git a/patches/src/main/resources/addresources/values/instagram/strings.xml b/patches/src/main/resources/addresources/values/instagram/strings.xml
+index 0b01576..47d344b 100644
+--- a/patches/src/main/resources/addresources/values/instagram/strings.xml
++++ b/patches/src/main/resources/addresources/values/instagram/strings.xml
+@@ -1032,4 +1032,16 @@
+     <string name="piko_rounded_story_corner_radius">Story corner radius</string>
+     <string name="piko_rounded_reel_corner_radius">Reel corner radius</string>
+     <string name="piko_rounded_corner_radius_desc">Choose how rounded the corners should look</string>
++    <string name="piko_block_blend_visit">Block Blend visit reporting</string>
++    <string name="piko_block_blend_visit_desc">Doesn\'t tell Instagram when you open a shared Blend feed.</string>
++    <string name="piko_block_crash_diagnostics">Block crash &amp; diagnostics uploads</string>
++    <string name="piko_block_crash_diagnostics_desc">Stops background uploads of crash reports and mobile diagnostics.</string>
++    <string name="piko_zero_ad_id">Zero advertising ID</string>
++    <string name="piko_zero_ad_id_desc">Instagram sees an empty advertising ID with ad tracking limited. Restart the app after changing this.</string>
++    <string name="piko_unlock_flag_secure">Allow screenshots everywhere</string>
++    <string name="piko_unlock_flag_secure_desc">Removes Android\'s screenshot and screen recording block from Instagram screens.</string>
++    <string name="piko_auto_eco_mode">Auto eco mode</string>
++    <string name="piko_auto_eco_mode_desc">On low battery or a metered connection, skips analytics uploads and the app rating prompt.</string>
++    <string name="piko_auto_cache_cleaner">Auto cache cleaner</string>
++    <string name="piko_auto_cache_cleaner_desc">At app start, deletes cache files older than a day when the cache is over 512 MB.</string>
+ </resources>

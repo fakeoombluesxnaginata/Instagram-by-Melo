@@ -101,6 +101,12 @@ public class Settings {
     public static final BooleanSetting INBOX_LOCK_NOTIFICATIONS = new BooleanSetting("inbox_lock_notifications", false, NOT_REQUIRED);
     public static final BooleanSetting APP_LOCK = new BooleanSetting("app_lock", false, NOT_REQUIRED);
     public static final StringSetting APP_LOCK_TIMEOUT = new StringSetting("app_lock_timeout", "0", NOT_REQUIRED);
+    public static final BooleanSetting BLOCK_BLEND_VISIT = new BooleanSetting("block_blend_visit", true, NOT_REQUIRED);
+    public static final BooleanSetting BLOCK_CRASH_DIAGNOSTICS = new BooleanSetting("block_crash_diagnostics", true, NOT_REQUIRED);
+    public static final BooleanSetting ZERO_AD_ID = new BooleanSetting("zero_ad_id", true, NOT_REQUIRED);
+    public static final BooleanSetting UNLOCK_FLAG_SECURE = new BooleanSetting("unlock_flag_secure", false, NOT_REQUIRED);
+    public static final BooleanSetting AUTO_ECO_MODE = new BooleanSetting("auto_eco_mode", false, NOT_REQUIRED);
+    public static final BooleanSetting AUTO_CACHE_CLEANER = new BooleanSetting("auto_cache_cleaner", false, NOT_REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS_MUTE = new BooleanSetting("hidden_chats_mute", true, NOT_REQUIRED);
     public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON = new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);

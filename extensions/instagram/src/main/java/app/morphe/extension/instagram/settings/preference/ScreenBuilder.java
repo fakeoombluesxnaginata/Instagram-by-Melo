@@ -124,6 +124,48 @@ public class ScreenBuilder {
                     () -> SharedPref.getBooleanPref(Settings.APP_LOCK)
             ));
         }
+        if (SettingsStatus.blockCrashDiagnostics) {
+            addPreference(helper.switchPreference(
+                    str("piko_block_crash_diagnostics"),
+                    str("piko_block_crash_diagnostics_desc"),
+                    Settings.BLOCK_CRASH_DIAGNOSTICS
+            ));
+        }
+        if (SettingsStatus.blockBlendVisit) {
+            addPreference(helper.switchPreference(
+                    str("piko_block_blend_visit"),
+                    str("piko_block_blend_visit_desc"),
+                    Settings.BLOCK_BLEND_VISIT
+            ));
+        }
+        if (SettingsStatus.zeroAdId) {
+            addPreference(helper.switchPreference(
+                    str("piko_zero_ad_id"),
+                    str("piko_zero_ad_id_desc"),
+                    Settings.ZERO_AD_ID
+            ));
+        }
+        if (SettingsStatus.unlockFlagSecure) {
+            addPreference(helper.switchPreference(
+                    str("piko_unlock_flag_secure"),
+                    str("piko_unlock_flag_secure_desc"),
+                    Settings.UNLOCK_FLAG_SECURE
+            ));
+        }
+        if (SettingsStatus.autoEcoMode) {
+            addPreference(helper.switchPreference(
+                    str("piko_auto_eco_mode"),
+                    str("piko_auto_eco_mode_desc"),
+                    Settings.AUTO_ECO_MODE
+            ));
+        }
+        if (SettingsStatus.autoCacheCleaner) {
+            addPreference(helper.switchPreference(
+                    str("piko_auto_cache_cleaner"),
+                    str("piko_auto_cache_cleaner_desc"),
+                    Settings.AUTO_CACHE_CLEANER
+            ));
+        }
     }
 
     public void buildGlassNavigationBarSection() {

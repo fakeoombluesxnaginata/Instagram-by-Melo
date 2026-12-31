@@ -61,6 +61,93 @@
       "options": []
     },
     {
+      "name": "Auto eco mode & cache cleaner",
+      "description": "Skips analytics event uploads and the app rating prompt on low battery or a metered connection, and clears cache files older than a day when the cache passes 512 MB.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "459.1.0.56.68",
+              "versionCodes": {
+                "ARM64_V8A": 386514750
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Block Blend visit reporting",
+      "description": "Stops Instagram from telling the server when you open a shared Blend feed.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "459.1.0.56.68",
+              "versionCodes": {
+                "ARM64_V8A": 386514750
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Block crash & diagnostics uploads",
+      "description": "Stops Instagram from uploading crash reports and mobile diagnostics in the background.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "459.1.0.56.68",
+              "versionCodes": {
+                "ARM64_V8A": 386514750
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Change app icon",
       "description": "Adds an option in Piko settings to change the home screen icon.\nTo use your own image, select it when patching",
       "default": true,
@@ -1161,7 +1248,7 @@
     },
     {
       "name": "Glass navigation bar",
-      "description": "Uses unmodified southstar21 Liquid Glass navigation bar, headers, Reels, chats, and Glass Garage/Studio, plus Melo's extra Glass menus and screens. Enable in Meloneko settings > Appearance.",
+      "description": "Uses unmodified southstar21 Liquid Glass navigation bar, headers, Reels, chats, and Glass Garage/Studio, plus Melo's extra Glass menus and screens. Enable in Instagram+ settings > Appearance.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2030,6 +2117,35 @@
       "options": []
     },
     {
+      "name": "Refresh rate lock",
+      "description": "Asks Android for the highest refresh rate your screen supports (90/120/144Hz) while Instagram is open, for smoother scrolling. Turn it on or off in Instagram+ settings > Appearance.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "459.1.0.56.68",
+              "versionCodes": {
+                "ARM64_V8A": 386514750
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Remove empty bottom space",
       "description": "Removes empty space below bottom navigation bar",
       "default": true,
@@ -2089,7 +2205,7 @@
     },
     {
       "name": "Rounded media corners in feed, story and reels",
-      "description": "Rounds the corners of feed post media, stories and reels, and optionally shows the next carousel page peeking in from the right edge. Turn the switches on in Meloneko settings > Story, > Posts and > Reels.",
+      "description": "Rounds the corners of feed post media, stories and reels, and optionally shows the next carousel page peeking in from the right edge. Turn the switches on in Instagram+ settings > Story, > Posts and > Reels.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2291,8 +2407,37 @@
       "options": []
     },
     {
+      "name": "Strip unused manifest permissions",
+      "description": "Removes advertising ID, ad services and motion sensor permissions Instagram doesn't need from AndroidManifest.xml.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "459.1.0.56.68",
+              "versionCodes": {
+                "ARM64_V8A": 386514750
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Swipe through a chat's photos and posts",
-      "description": "Open a photo, video, or shared post from a chat and swipe up or down through the chat's other media in chat order. Starts off; enable in Meloneko Settings > Messages.",
+      "description": "Open a photo, video, or shared post from a chat and swipe up or down through the chat's other media in chat order. Starts off; enable in Instagram+ Settings > Messages.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2321,7 +2466,7 @@
     },
     {
       "name": "Swipe through a chat's reels",
-      "description": "Swiping up on a reel opened from a chat goes through other reels shared in that chat with working replies, can stop before suggested reels, skip your sent reels, point out messages sent after a reel, or block opening reels from chats. Starts off; enable in Meloneko Settings > Messages.",
+      "description": "Swiping up on a reel opened from a chat goes through other reels shared in that chat with working replies, can stop before suggested reels, skip your sent reels, point out messages sent after a reel, or block opening reels from chats. Starts off; enable in Instagram+ Settings > Messages.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2350,7 +2495,7 @@
     },
     {
       "name": "Theme",
-      "description": "On Android 12 and later, use Meloneko settings to customize Material You colors and toggle AMOLED",
+      "description": "On Android 12 and later, use Instagram+ settings to customize Material You colors and toggle AMOLED",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2378,7 +2523,7 @@
       "options": [
         {
           "key": "amoled",
-          "title": "AMOLED (Android 9\u201311)",
+          "title": "AMOLED (Android 9–11)",
           "description": "Use a pure black background instead of the fixed Material You theme",
           "required": false,
           "type": "boolean (Kotlin reflection is not available)",
@@ -2419,6 +2564,35 @@
     {
       "name": "Unlock developer options",
       "description": "Unlocks developer option by long pressing home icon",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "459.1.0.56.68",
+              "versionCodes": {
+                "ARM64_V8A": 386514750
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Unlock screenshots (FLAG_SECURE)",
+      "description": "Removes Android's screenshot and screen recording block from Instagram screens.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2593,6 +2767,35 @@
     {
       "name": "View story mentions",
       "description": "Add option to view visible and hidden story mentions.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "459.1.0.56.68",
+              "versionCodes": {
+                "ARM64_V8A": 386514750
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Zero advertising ID",
+      "description": "Makes Instagram see an empty advertising ID with ad tracking limited, the same answer Google gives when you opt out of ad personalization.",
       "default": true,
       "category": null,
       "compatiblePackages": [

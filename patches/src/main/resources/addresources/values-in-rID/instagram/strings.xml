@@ -352,4 +352,16 @@
     <string name="piko_media_link">tautan</string>
     <string name="piko_media_activity">aktivitas</string>
     <!-- Recommended flags -->
+    <string name="piko_block_blend_visit">Blokir pelaporan kunjungan Blend</string>
+    <string name="piko_block_blend_visit_desc">Tidak memberi tahu Instagram saat kamu membuka feed Blend bersama.</string>
+    <string name="piko_block_crash_diagnostics">Blokir unggahan crash &amp; diagnostik</string>
+    <string name="piko_block_crash_diagnostics_desc">Menghentikan unggahan laporan crash dan diagnostik seluler di latar belakang.</string>
+    <string name="piko_zero_ad_id">ID iklan nol</string>
+    <string name="piko_zero_ad_id_desc">Instagram melihat ID iklan kosong dengan pelacakan iklan dibatasi. Mulai ulang aplikasi setelah mengubahnya.</string>
+    <string name="piko_unlock_flag_secure">Izinkan screenshot di mana saja</string>
+    <string name="piko_unlock_flag_secure_desc">Menghapus blokir screenshot dan rekam layar Android dari layar Instagram.</string>
+    <string name="piko_auto_eco_mode">Mode eco otomatis</string>
+    <string name="piko_auto_eco_mode_desc">Saat baterai lemah atau koneksi berbayar, melewati unggahan analitik dan permintaan rating aplikasi.</string>
+    <string name="piko_auto_cache_cleaner">Pembersih cache otomatis</string>
+    <string name="piko_auto_cache_cleaner_desc">Saat aplikasi dibuka, menghapus file cache yang lebih dari sehari jika cache melebihi 512 MB.</string>
 </resources>
