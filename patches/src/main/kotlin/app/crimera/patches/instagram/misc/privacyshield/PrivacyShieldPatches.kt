@@ -14,7 +14,6 @@ import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
@@ -24,7 +23,6 @@ import org.w3c.dom.Element
 
 private const val AD_ID_GUARD_DESCRIPTOR = "$PATCHES_DESCRIPTOR/security/AdIdGuard;"
 private const val AD_ID_CLIENT = "Lcom/google/android/gms/ads/identifier/AdvertisingIdClient;"
-private const val AD_ID_INFO = "Lcom/google/android/gms/ads/identifier/AdvertisingIdClient\$Info;"
 
 @Suppress("unused")
 val blockBlendVisitPatch =
@@ -99,28 +97,41 @@ val zeroAdIdPatch =
             if (classDefByOrNull(AD_ID_CLIENT) == null) return@execute
 
             val client = mutableClassDefBy(AD_ID_CLIENT)
+
+            // Match by signature, not name: the method may be renamed in this build. It takes a Context
+            // and returns the Info object, which can also be renamed, so its real type is used below.
             val method =
                 client.methods.firstOrNull {
                     it.name == "getAdvertisingIdInfo" &&
                         it.parameterTypes.map { type -> type.toString() } == listOf("Landroid/content/Context;") &&
                         it.implementation != null
-                } ?: throw PatchException("AdvertisingIdClient.getAdvertisingIdInfo(Context) not found")
+                } ?: client.methods.firstOrNull {
+                    it.parameterTypes.map { type -> type.toString() } == listOf("Landroid/content/Context;") &&
+                        it.returnType.startsWith("L") &&
+                        it.returnType != "Ljava/lang/String;" &&
+                        it.implementation != null &&
+                        it.implementation!!.registerCount - 1 >= 1
+                }
 
-            // Static method with one parameter: v0 is only free when there is at least one local register.
-            if (method.implementation!!.registerCount - 1 < 1) {
-                throw PatchException("getAdvertisingIdInfo has no free register for the guard")
+            // Nothing suitable in this build: skip quietly instead of failing the whole patching run.
+            if (method == null || method.implementation == null || method.implementation!!.registerCount - 1 < 1) {
+                return@execute
             }
 
+            val infoType = method.returnType
+
+            // If the guard cannot build the zero value (null), the original code runs unchanged.
             method.addInstructionsWithLabels(
                 0,
                 """
                     invoke-static {}, $AD_ID_GUARD_DESCRIPTOR->shouldSuppress()Z
                     move-result v0
                     if-eqz v0, :allow_ad_id
-                    const-class v0, $AD_ID_INFO
+                    const-class v0, $infoType
                     invoke-static {v0}, $AD_ID_GUARD_DESCRIPTOR->zeroInfo(Ljava/lang/Class;)Ljava/lang/Object;
                     move-result-object v0
-                    check-cast v0, $AD_ID_INFO
+                    if-eqz v0, :allow_ad_id
+                    check-cast v0, $infoType
                     return-object v0
                 """,
                 ExternalLabel("allow_ad_id", method.getInstruction(0)),
